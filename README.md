@@ -24,7 +24,7 @@ Every push to `main` runs the tests and redeploys the browser version (see `.git
 
 ## Controls
 
-New to the game? **Learn to Play** on the main menu is a two-minute guided lesson: moving, forehand, backhand, footwork, the push and the serve.
+New to the game? **Learn to Play** on the main menu is a three-minute guided lesson: moving, forehand, backhand, footwork, the push and the serve.
 
 | Action | Key |
 |---|---|
