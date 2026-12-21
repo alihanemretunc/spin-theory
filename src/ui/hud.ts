@@ -1,0 +1,236 @@
+// In-match HUD: broadcast scoreboard, live win probability, spin read, racket angle, timing feedback.
+
+import { h, clear } from './dom';
+import { MatchEngine } from '../engine/match';
+import { HumanController, HumanInput } from '../engine/human';
+import { SERVE_SPIN_LABEL, SERVE_LENGTH_LABEL, STROKE_LABEL, StrokeType, ServeSpin } from '../engine/types';
+import { spinLabel } from '../engine/physics';
+import { RPM } from '../game/analytics';
+import { SERVE_KEYS, STROKE_KEYS } from './input';
+import { clamp } from '../engine/math';
+
+export interface HudState {
+  m: MatchEngine;
+  hc: HumanController | null;
+  inp: HumanInput | null;
+  charge: number;
+  winProb: number[];         // P(player 0 wins), one per point
+  title: string;
+  lastOppStroke: { stroke: StrokeType; rubber: string } | null;
+  showControls: boolean;
+  drill?: { title: string; score: string; sub: string } | null;
+}
+
+const flagColors: Record<string, string[]> = {
+  CHN: ['#de2910', '#ffde00'], JPN: ['#ffffff', '#bc002d'], KOR: ['#ffffff', '#003478'], GER: ['#000000', '#dd0000', '#ffce00'], SWE: ['#006aa7', '#fecc00'],
+  FRA: ['#0055a4', '#ffffff', '#ef4135'], BRA: ['#009c3b', '#ffdf00'], EGY: ['#ce1126', '#ffffff', '#000000'], TUR: ['#e30a17', '#ffffff'], IND: ['#ff9933', '#ffffff', '#138808'],
+  POR: ['#006600', '#ff0000'], SLO: ['#ffffff', '#0000ff', '#ff0000'], USA: ['#3c3b6e', '#ffffff', '#b22234'], TPE: ['#000095', '#fe0000'], NGR: ['#008751', '#ffffff', '#008751'],
+  CRO: ['#ff0000', '#ffffff', '#171796'], HUN: ['#ce2939', '#ffffff', '#477050'],
+};
+export function flag(nation: string): HTMLElement {
+  const cols = flagColors[nation] ?? ['#334155', '#64748b'];
+  return h('span', { class: 'flag', title: nation, style: `background:linear-gradient(90deg,${cols.map((c, i) => `${c} ${(i / cols.length) * 100}% ${((i + 1) / cols.length) * 100}%`).join(',')})` });
+}
+
+export class Hud {
+  el: HTMLElement;
+  private sbRows: HTMLElement[] = [];
+  private sbGames: HTMLElement[] = [];
+  private sbPts: HTMLElement[] = [];
+  private sbServe: HTMLElement[] = [];
+  private sbHist: HTMLElement;
+  private wpBar: HTMLElement; private wpA: HTMLElement; private wpB: HTMLElement; private wpSpark: HTMLCanvasElement;
+  private msg: HTMLElement; private msgT = 0;
+  private spinPanel: HTMLElement;
+  private angle: HTMLElement; private angleNeedle: HTMLElement; private angleVal: HTMLElement;
+  private stamina: HTMLElement;
+  private charge: HTMLElement; private chargeFill: HTMLElement;
+  private feedback: HTMLElement; private fbT = 0;
+  private servePanel: HTMLElement;
+  private controls: HTMLElement;
+  private timing: HTMLElement; private timingFill: HTMLElement;
+  private drill: HTMLElement;
+  private eventTitle: HTMLElement;
+  private lastWpN = -1;
+
+  constructor(root: HTMLElement, m: MatchEngine, practice = false) {
+    const [a, b] = m.athletes;
+    const sbRow = (i: number) => {
+      const p = m.athletes[i].profile;
+      this.sbServe[i] = h('span', { class: 'sb-serve' });
+      this.sbGames[i] = h('span', { class: 'sb-games' }, '0');
+      this.sbPts[i] = h('span', { class: 'sb-pts' }, '0');
+      return (this.sbRows[i] = h('div', { class: `sb-row ${i === 0 ? 'me' : 'opp'}` }, this.sbServe[i], flag(p.nation), h('span', { class: 'sb-name' }, p.short), this.sbGames[i], this.sbPts[i]));
+    };
+    this.eventTitle = h('div', { class: 'sb-title' }, '');
+    this.sbHist = h('div', { class: 'sb-hist' });
+    this.wpA = h('span', { class: 'wp-a' }, '50%'); this.wpB = h('span', { class: 'wp-b' }, '50%');
+    this.wpBar = h('div', { class: 'wp-fill' });
+    this.wpSpark = document.createElement('canvas'); this.wpSpark.width = 240; this.wpSpark.height = 36; this.wpSpark.className = 'wp-spark';
+    this.msg = h('div', { class: 'center-msg' });
+    this.spinPanel = h('div', { class: 'spin-panel' });
+    this.angleNeedle = h('div', { class: 'angle-needle' });
+    this.angleVal = h('div', { class: 'angle-val' }, '0°');
+    this.angle = h('div', { class: 'angle' }, h('div', { class: 'hud-label' }, 'RACKET ANGLE'), h('div', { class: 'angle-dial' }, h('div', { class: 'angle-arc' }), this.angleNeedle), this.angleVal,
+      h('div', { class: 'hud-hint' }, 'wheel ▲ open · ▼ close'));
+    this.stamina = h('div', { class: 'bar-fill' });
+    this.chargeFill = h('div', { class: 'charge-fill' });
+    this.charge = h('div', { class: 'charge' }, this.chargeFill);
+    this.feedback = h('div', { class: 'feedback' });
+    this.servePanel = h('div', { class: 'serve-panel hidden' });
+    this.timingFill = h('div', { class: 'timing-fill' });
+    this.timing = h('div', { class: 'timing' }, h('div', { class: 'hud-label' }, 'CONTACT'), h('div', { class: 'timing-ring' }, this.timingFill));
+    this.controls = h('div', { class: 'controls-hint' },
+      h('div', { class: 'ch-title' }, 'CONTROLS', h('span', { class: 'ch-dim' }, ' (H to hide)')),
+      h('div', null, h('kbd', null, 'WASD'), ' move  ', h('kbd', null, 'Shift'), ' sprint  ', h('span', { class: 'ch-dim' }, 'mouse = aim')),
+      ...STROKE_KEYS.map(k => h('div', null, h('kbd', null, k.key), ' ', k.label)),
+      h('div', null, h('kbd', null, 'Wheel'), '/', h('kbd', null, 'Z'), h('kbd', null, 'X'), ' racket angle'),
+      h('div', null, h('kbd', null, 'Tab'), ' camera  ', h('kbd', null, 'T'), ' timeout  ', h('kbd', null, 'Esc'), ' pause'));
+    this.drill = h('div', { class: 'drill-panel hidden' });
+
+    this.el = h('div', { class: 'hud' },
+      h('div', { class: 'scoreboard' }, this.eventTitle, sbRow(0), sbRow(1), this.sbHist),
+      h('div', { class: 'winprob' }, h('div', { class: 'hud-label' }, 'LIVE WIN PROBABILITY'),
+        h('div', { class: 'wp-row' }, h('span', { class: 'wp-name' }, a.profile.short), this.wpA, h('div', { class: 'wp-bar' }, this.wpBar), this.wpB, h('span', { class: 'wp-name' }, b.profile.short)),
+        this.wpSpark),
+      this.drill,
+      this.msg,
+      h('div', { class: 'hud-bl' }, this.angle, h('div', { class: 'stam' }, h('div', { class: 'hud-label' }, 'STAMINA'), h('div', { class: 'bar' }, this.stamina)), this.timing),
+      this.charge,
+      this.feedback,
+      this.spinPanel,
+      this.servePanel,
+      this.controls,
+    );
+    if (practice) this.el.classList.add('practice');
+    root.appendChild(this.el);
+  }
+
+  message(text: string, sub = '', kind: 'info' | 'good' | 'bad' | 'big' = 'info', dur = 1.6) {
+    clear(this.msg);
+    this.msg.className = `center-msg show ${kind}`;
+    this.msg.append(h('div', { class: 'cm-main' }, text), sub ? h('div', { class: 'cm-sub' }, sub) : '');
+    this.msgT = dur;
+  }
+
+  update(s: HudState, dt: number) {
+    const m = s.m;
+    const sc = m.score;
+    this.eventTitle.textContent = s.title;
+    for (let i = 0; i < 2; i++) {
+      this.sbGames[i].textContent = String(sc.games[i]);
+      this.sbPts[i].textContent = String(sc.points[i]);
+      this.sbServe[i].classList.toggle('on', sc.server === i && m.phase !== 'matchOver');
+    }
+    const histText = sc.history.map(g => `${g[0]}-${g[1]}`).join('  ');
+    if (this.sbHist.textContent !== histText) this.sbHist.textContent = histText;
+
+    // win probability
+    const wp = s.winProb.length ? s.winProb[s.winProb.length - 1] : 0.5;
+    this.wpBar.style.width = `${(wp * 100).toFixed(1)}%`;
+    this.wpA.textContent = `${Math.round(wp * 100)}%`; this.wpB.textContent = `${Math.round((1 - wp) * 100)}%`;
+    if (s.winProb.length !== this.lastWpN) { this.lastWpN = s.winProb.length; this.drawSpark(s.winProb); }
+
+    // messages
+    if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.msg.classList.remove('show'); }
+    if (this.fbT > 0) { this.fbT -= dt; if (this.fbT <= 0) this.feedback.classList.remove('show'); }
+
+    const me = m.athletes[0];
+    this.stamina.style.width = `${me.stamina * 100}%`;
+    this.stamina.style.background = me.stamina > 0.5 ? 'var(--good)' : me.stamina > 0.25 ? 'var(--warn)' : 'var(--bad)';
+
+    if (s.inp) {
+      const deg = s.inp.openDeg;
+      this.angleNeedle.style.transform = `rotate(${-deg * 3}deg)`;
+      this.angleVal.textContent = deg === 0 ? 'neutral (auto)' : `${deg > 0 ? '+' : ''}${deg}° ${deg > 0 ? 'open' : 'closed'}`;
+      this.angle.classList.toggle('active', deg !== 0);
+    }
+    this.charge.classList.toggle('show', s.charge > 0);
+    this.chargeFill.style.width = `${s.charge * 100}%`;
+
+    // contact quality ring: how good a swing started *now* would be
+    const q = s.hc ? s.hc.liveQuality : -1;
+    this.timing.classList.toggle('dim', q < 0);
+    this.timingFill.style.transform = `scale(${q < 0 ? 0 : 0.25 + 0.75 * q})`;
+    this.timingFill.style.background = q > 0.75 ? 'var(--good)' : q > 0.4 ? 'var(--warn)' : 'var(--bad)';
+
+    this.updateSpin(s);
+    this.updateServe(s);
+    this.controls.classList.toggle('hidden', !s.showControls);
+
+    if (s.drill) {
+      this.drill.classList.remove('hidden');
+      clear(this.drill);
+      this.drill.append(h('div', { class: 'hud-label' }, s.drill.title), h('div', { class: 'drill-score' }, s.drill.score), h('div', { class: 'drill-sub' }, s.drill.sub));
+    } else this.drill.classList.add('hidden');
+  }
+
+  shotFeedback(text: string, sub: string, good: boolean) {
+    clear(this.feedback);
+    this.feedback.className = `feedback show ${good ? 'good' : 'bad'}`;
+    this.feedback.append(h('div', { class: 'fb-main' }, text), h('div', { class: 'fb-sub' }, sub));
+    this.fbT = 1.4;
+  }
+
+  private updateSpin(s: HudState) {
+    const m = s.m, me = m.athletes[0];
+    const incoming = m.phase === 'rally' && m.lastHitter === 1;
+    const r = me.read;
+    const mode = s.inp?.assists.read ?? 'read';
+    if (!incoming || !r) { this.spinPanel.classList.remove('show'); this.spinPanel.dataset.key = ''; return; }
+    this.spinPanel.classList.add('show');
+    const key = `${m.curShots.length}|${mode}|${r.top.toFixed(1)}`;
+    if (this.spinPanel.dataset.key === key) return;
+    this.spinPanel.dataset.key = key;
+    clear(this.spinPanel);
+    const opp = s.lastOppStroke;
+    this.spinPanel.append(h('div', { class: 'hud-label' }, 'INCOMING BALL'));
+    if (opp) this.spinPanel.append(h('div', { class: 'sp-stroke' }, `${STROKE_LABEL[opp.stroke]}`, h('span', { class: 'sp-rubber' }, ` · ${opp.rubber}`)));
+    if (mode === 'pro') {
+      this.spinPanel.append(h('div', { class: 'sp-label' }, 'Read it yourself'), h('div', { class: 'sp-sub' }, 'Watch the stroke & rubber. Set the racket angle.'));
+      return;
+    }
+    const top = r.top * RPM, side = r.side * RPM;
+    const sig = mode === 'full' ? 0 : r.sigma * RPM;
+    const lbl = spinLabel(r.top, r.side);
+    const scale = 7000;
+    const pos = (v: number) => clamp(50 + (v / scale) * 50, 0, 100);
+    const band = h('div', { class: 'sp-band', style: `left:${pos(top - 1.64 * sig)}%;width:${Math.max(1.5, pos(top + 1.64 * sig) - pos(top - 1.64 * sig))}%` });
+    const dot = h('div', { class: 'sp-dot', style: `left:${pos(top)}%` });
+    this.spinPanel.append(
+      h('div', { class: `sp-label ${r.top > 50 ? 'top' : r.top < -50 ? 'back' : ''}` }, lbl),
+      h('div', { class: 'sp-scale' }, h('span', { class: 'sp-end back' }, 'BACK'), h('div', { class: 'sp-track' }, band, dot, h('div', { class: 'sp-zero' })), h('span', { class: 'sp-end top' }, 'TOP')),
+      h('div', { class: 'sp-sub' }, mode === 'full' ? `${Math.round(Math.abs(top))} rpm${Math.abs(side) > 600 ? ` · side ${Math.round(Math.abs(side))}` : ''}` : `≈ ${Math.round(Math.abs(top) / 100) * 100} rpm ± ${Math.round((1.64 * sig) / 100) * 100} (90% CI)`),
+    );
+  }
+
+  private updateServe(s: HudState) {
+    const m = s.m;
+    const serving = (m.phase === 'serveWait' || m.phase === 'toss') && m.score.server === 0 && !!s.inp;
+    this.servePanel.classList.toggle('hidden', !serving);
+    if (!serving || !s.inp) return;
+    const key = `${s.inp.serveSpin}|${s.inp.serveLength}|${m.phase}|${s.inp.assists.timing}`;
+    if (this.servePanel.dataset.key === key) return;
+    this.servePanel.dataset.key = key;
+    clear(this.servePanel);
+    this.servePanel.append(
+      h('div', { class: 'hud-label' }, 'YOUR SERVE'),
+      h('div', { class: 'sv-grid' }, ...SERVE_KEYS.map((k: ServeSpin, i) => h('div', { class: `sv-opt ${s.inp!.serveSpin === k ? 'on' : ''}` }, h('kbd', null, String(i + 1)), SERVE_SPIN_LABEL[k]))),
+      h('div', { class: 'sv-len' }, h('kbd', null, 'Z'), ...(['short', 'half', 'long'] as const).map(l => h('span', { class: `sv-l ${s.inp!.serveLength === l ? 'on' : ''}` }, SERVE_LENGTH_LABEL[l])), h('kbd', null, 'X')),
+      h('div', { class: 'sv-go' }, m.phase === 'serveWait' ? 'Aim with the mouse · Click / Space to toss' : s.inp.assists.timing ? 'Striking…' : 'Click again to strike — low contact = better'),
+    );
+  }
+
+  private drawSpark(wp: number[]) {
+    const c = this.wpSpark, x = c.getContext('2d')!;
+    x.clearRect(0, 0, c.width, c.height);
+    x.strokeStyle = 'rgba(255,255,255,0.15)'; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(0, c.height / 2); x.lineTo(c.width, c.height / 2); x.stroke(); x.setLineDash([]);
+    if (wp.length < 2) return;
+    const n = Math.max(wp.length, 20);
+    x.lineWidth = 2; x.strokeStyle = '#22d3ee'; x.beginPath();
+    wp.forEach((v, i) => { const px = (i / (n - 1)) * c.width, py = (1 - v) * (c.height - 4) + 2; i ? x.lineTo(px, py) : x.moveTo(px, py); });
+    x.stroke();
+  }
+
+  destroy() { this.el.remove(); }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "spin-theory",
+  "version": "1.0.0",
+  "description": "SPIN THEORY - a table tennis career game",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "start": "electron .",
+    "play": "vite build && electron ."
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.170.0",
+    "electron": "^45.8.2",
+    "typescript": "5.7",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
