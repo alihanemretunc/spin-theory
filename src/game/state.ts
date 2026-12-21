@@ -26,9 +26,9 @@ export interface Settings {
 }
 
 export const ASSIST_PRESETS: Record<Exclude<AssistPreset, 'custom'>, { assists: Assists; tempo: number; spinVision: boolean; showLanding: boolean; label: string; desc: string }> = {
-  rookie: { assists: { footwork: true, timing: true, read: 'full' }, tempo: 0.6, spinVision: true, showLanding: true, label: 'Rookie', desc: 'Auto-footwork, auto-timing, exact spin read, 60% speed.' },
-  club: { assists: { footwork: true, timing: true, read: 'read' }, tempo: 0.72, spinVision: true, showLanding: false, label: 'Club', desc: 'You read the spin (with uncertainty); movement and timing assisted. 72% speed.' },
-  pro: { assists: { footwork: false, timing: false, read: 'pro' }, tempo: 1.0, spinVision: false, showLanding: false, label: 'Pro', desc: 'Your feet, your timing, your racket angle. Spin is read from the opponent\'s stroke only. Real speed.' },
+  rookie: { assists: { guide: true, timing: true, read: 'full' }, tempo: 0.6, spinVision: true, showLanding: true, label: 'Rookie', desc: 'Footwork guide on the floor, auto-timing, exact spin read, 60% speed. You always move yourself.' },
+  club: { assists: { guide: true, timing: true, read: 'read' }, tempo: 0.72, spinVision: true, showLanding: false, label: 'Club', desc: 'You read the spin (with uncertainty); footwork guide and timing assist on. 72% speed.' },
+  pro: { assists: { guide: false, timing: false, read: 'pro' }, tempo: 1.0, spinVision: false, showLanding: false, label: 'Pro', desc: 'Your feet, your timing, your racket angle. Spin is read from the opponent\'s stroke only. Real speed.' },
 };
 
 export const defaultSettings = (): Settings => ({
@@ -63,12 +63,14 @@ export interface MatchLogEntry {
   pointsWon: number; pointsPlayed: number; servePct: number; recvPct: number; winners: number; errors: number; avgRally: number; readErr: number;
 }
 
-export interface SaveData { version: number; settings: Settings; career: Career | null; drills: Record<string, DrillRecord>; quickPlayed: number; savedAt?: number }
+export interface SaveData { version: number; settings: Settings; career: Career | null; drills: Record<string, DrillRecord>; quickPlayed: number; savedAt?: number; tutorialDone?: boolean }
 
 const KEY = 'spin-theory-save-v1';
 
 function loadSaveFrom(d: SaveData): SaveData {
   d.settings = { ...defaultSettings(), ...d.settings, assists: { ...defaultSettings().assists, ...(d.settings?.assists ?? {}) } };
+  // older saves had an auto-footwork assist; it no longer exists (players always move themselves)
+  delete (d.settings.assists as unknown as Record<string, unknown>).footwork;
   d.drills ??= {};
   d.quickPlayed ??= 0;
   return d;

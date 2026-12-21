@@ -18,6 +18,7 @@ import { showCareer } from './career';
 import { showTraining } from './training';
 import { showSpinLab } from './spinlab';
 import { showAcademy } from './academy';
+import { startTutorial } from './tutorial';
 import { Brain, AIController } from '../../engine/ai';
 
 export const isElectron = () => typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent);
@@ -41,6 +42,7 @@ export function showMainMenu() {
   app.startDemo();
   const c = save.career;
   const items = h('div', { class: 'menu-list' },
+    btn('Learn to Play', () => startTutorial(), { sub: save.tutorialDone ? 'Replay the guided lesson: movement, strokes and serving' : 'New here? A guided 3-minute lesson with the ball-machine coach', cls: save.tutorialDone ? 'big' : 'big hl' }),
     btn(c ? 'Continue Career' : 'Career', () => showCareer(), { sub: c ? `${c.player.name} · Season ${c.season}, week ${c.week % 52 + 1}` : 'From club player to world No. 1 — and a rival who studies you', cls: 'big' }),
     btn('Quick Match', () => showQuickMatch(), { sub: 'Pick an opponent, format and difficulty', cls: 'big' }),
     btn('Training Center', () => showTraining(), { sub: 'Drills with scores, charts and a ball-machine coach', cls: 'big' }),
@@ -228,7 +230,7 @@ export function showTimeout(session: MatchSession) {
   const el = h('div', { class: 'screen overlay' },
     h('div', { class: 'panel' },
       h('div', { class: 'panel-head' }, h('h1', null, 'Timeout'), timer),
-      h('div', { class: 'note' }, `Coach Hana and analyst Selin, live from the bench. Score ${session.m.score.label()}.`),
+      h('div', { class: 'note' }, `Coach Henrik and analyst Selim, live from the bench. Score ${session.m.score.label()}.`),
       h('div', { class: 'kv-row' },
         kv('Points won', `${st.won}/${st.points}`), kv('On serve', st.serveN ? fmtPct(st.serveWon / st.serveN) : '–'), kv('On receive', st.recvN ? fmtPct(st.recvWon / st.recvN) : '–'),
         kv('Unforced errors', String(st.unforced)), kv('Winners', String(st.winners)), kv('Win prob.', fmtPct(session.winProb[session.winProb.length - 1] ?? 0.5))),
@@ -255,7 +257,7 @@ export function showSettings(back: () => void, inMatch = false) {
         h('div', null,
           h('div', { class: 'col-title' }, 'Gameplay & assists'),
           row('Preset', presetSelector()),
-          row('Footwork assist', toggle(s.assists.footwork, v => { s.assists.footwork = v; apply(); }), 'auto-move to the ball (you can still steer)'),
+          row('Footwork guide', toggle(s.assists.guide, v => { s.assists.guide = v; apply(); }), 'shows on the floor where to stand for the next ball — you still move yourself'),
           row('Timing assist', toggle(s.assists.timing, v => { s.assists.timing = v; apply(); }), 'press early — the swing fires at the best moment'),
           row('Spin reading', segmented([{ value: 'full', label: 'Exact' }, { value: 'read', label: 'Estimated' }, { value: 'pro', label: 'Pro (none)' }], s.assists.read, v => { s.assists.read = v; apply(); }),
             'Estimated = your Receive attribute decides the error; Pro = read the stroke and set the racket angle yourself'),
@@ -286,7 +288,7 @@ export function showControls(back: () => void) {
       h('div', { class: 'controls-grid' },
         h('table', { class: 'ctable' }, h('tbody', null,
           h('tr', null, h('th', { colspan: 2 }, 'Movement & aim')),
-          k('W A S D', 'move (footwork assist moves you automatically unless you steer)'), k('Shift', 'sprint (costs stamina)'), k('Mouse', 'aim on the opponent\'s half'),
+          k('W A S D', 'move — you always move yourself (the footwork guide shows where to go)'), k('Shift', 'sprint (costs stamina)'), k('Mouse', 'aim on the opponent\'s half'),
           h('tr', null, h('th', { colspan: 2 }, 'Strokes')),
           k('LMB', 'loop — hold to charge power, release to swing'), k('RMB', 'push (vs backspin, short balls)'), k('Space', 'block (vs fast topspin)'),
           k('R', 'drive / counter-hit'), k('Q', 'flick (attack a short ball over the table)'), k('F', 'smash (high balls)'), k('E', 'chop (defence from far back)'), k('C', 'lob / fish'),
@@ -294,7 +296,7 @@ export function showControls(back: () => void) {
         )),
         h('table', { class: 'ctable' }, h('tbody', null,
           h('tr', null, h('th', { colspan: 2 }, 'Serving')),
-          k('1 2 3 4 5 6', 'spin: back · top · side · side-back · side-top · no-spin'), k('Z X', 'shorter / longer'), k('LMB Space', 'toss, then strike (timing assist strikes for you)'),
+          k('1 2 3 4 5 6', 'spin: back · top · side · side-back · side-top · no-spin'), k('Z X', 'shorter / longer'), k('V', 'technique: forehand pendulum · reverse pendulum · backhand · tomahawk'), k('A D', 'walk along the end line to choose where you serve from'), k('LMB Space', 'toss, then strike (timing assist strikes for you)'),
           h('tr', null, h('th', { colspan: 2 }, 'Match')),
           k('Tab', 'camera'), k('T', 'timeout (once per match) — live analytics'), k('H', 'show / hide controls'), k('Esc', 'pause'),
           h('tr', null, h('th', { colspan: 2 }, 'Gamepad')),

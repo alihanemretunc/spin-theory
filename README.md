@@ -24,9 +24,11 @@ Every push to `main` runs the tests and redeploys the browser version (see `.git
 
 ## Controls
 
+New to the game? **Learn to Play** on the main menu is a two-minute guided lesson: moving, forehand, backhand, footwork, the push and the serve.
+
 | Action | Key |
 |---|---|
-| Move / sprint | WASD / Shift. Footwork assist moves you when you don't steer. |
+| Move / sprint | WASD / Shift. You always move yourself; the footwork guide ring shows where to stand. |
 | Aim | Mouse: where the ball should land on the far half |
 | Loop | Left mouse button. Hold for more power. |
 | Push | Right mouse button |
@@ -37,14 +39,14 @@ Every push to `main` runs the tests and redeploys the browser version (see `.git
 | Chop | E |
 | Lob / fish | C |
 | Racket angle (open / close) | Mouse wheel, or Z / X |
-| Serve | Choose spin with 1–6 and length with Z / X. Press Space or click to toss, then again to strike. |
+| Serve | Choose the technique with V (forehand pendulum, reverse pendulum, backhand, tomahawk), spin with 1–6 and length with Z / X. A / D choose where you stand. Press Space or click to toss, then again to strike. |
 | Camera / timeout / pause | Tab / T / Esc |
 
 Gamepads work too.
 
 Settings has three assist levels:
-- **Rookie:** auto-footwork, auto-timing, exact spin read, 60% speed.
-- **Club:** you read the spin yourself (with some uncertainty); movement and timing are assisted. 72% speed.
+- **Rookie:** footwork guide on the floor, auto-timing, exact spin read, 60% speed.
+- **Club:** you read the spin yourself (with some uncertainty); footwork guide and timing assist on. 72% speed.
 - **Pro:** your feet, your timing and your racket angle; spin is read only from the opponent's stroke. Real speed.
 
 ## What's inside
@@ -66,6 +68,11 @@ Settings has three assist levels:
   - An interactive bandit sandbox
   - ITTF Olympic and World Championship history
   - Legends
+- **Players that move like players.** Each player is a skinned human model in a club shirt and below-the-knee shorts, animated by a procedural technique system instead of canned clips:
+  - Stance, backswing, contact and follow-through keyframes for every stroke, tuned to published biomechanics (hip and shoulder turn, knee bend, racket height and face angle) and national-federation coaching material.
+  - Planted feet with side-step footwork, step-ins for short balls, lunges for wide balls and a split step as the opponent strikes.
+  - The racket is placed on the ball at the exact contact moment; the head stays still through the hit; the free arm balances.
+  - Four serve techniques with their own stances, and a legal toss from a flat palm.
 - **Post-match analytics.** Win-probability timeline, serve and receive splits, rally-length distribution, landing heatmaps and spin-read error.
 
 ## Tests
@@ -74,11 +81,12 @@ Settings has three assist levels:
 npx vitest run
 ```
 
-82 tests cover:
+87 tests cover:
 - physics
 - stroke solving
 - rules and match flow
 - career logic
 - AI-vs-AI balance across playing styles and ratings
+- the player model (rig, clothing coverage, triangle budget) and the motion system (racket meets the ball, feet stay planted, no broken joints)
 
 `npm run build` writes the desktop build to `dist/`.

@@ -4,7 +4,7 @@
 import { BallState, BALL, PHYS, TABLE, SURFACE_Y, Path, predict, stepBall, spinComponents, cloneBall } from './physics';
 import { Rng, V3, clamp, copy } from './math';
 import { Score, MatchFormat, PlayerIdx } from './rules';
-import { AthleteProfile, ServeChoice, ServeLength, Side, STYLE_INFO, StrokeType, Wing } from './types';
+import { AthleteProfile, ServeChoice, ServeLength, ServeStyle, Side, STYLE_INFO, StrokeType, Wing } from './types';
 import { STROKES, executeServe, executeShot, HitterInfo, phaseOf, Phase, isShortBall } from './stroke';
 
 export type PointReason = 'ace' | 'unreturned' | 'whiff' | 'net' | 'long' | 'wide' | 'ownSide' | 'serveFault' | 'tossFault';
@@ -64,6 +64,8 @@ export class Athlete {
   /** desired movement: direction in world x/z, magnitude 0..1 (controllers set this) */
   move = { x: 0, z: 0 };
   moveTarget: { x: number; z: number } | null = null;
+  /** render-only hint for the footwork guide: where this player should stand for the next ball */
+  guideSpot: { x: number; z: number; wing: Wing | null } | null = null;
   sprint = false;
   stamina = 1;
   swing: Swing | null = null;
@@ -72,6 +74,8 @@ export class Athlete {
   read: SpinRead | null = null; // perception of the ball currently coming at me
   serveChoice: ServeChoice | null = null;
   holdingBall = false;
+  /** serve technique for this player's next serve (controllers set it before the point) */
+  serveStyle: ServeStyle = 'pendulum';
 
   constructor(public idx: PlayerIdx, public profile: AthleteProfile, public side: Side) {}
 
@@ -248,12 +252,15 @@ export class MatchEngine {
     this.lastHitter = null;
     this.curShots = [];
     this.pendingAward = null;
-    for (const a of this.athletes) { a.swing = null; a.read = null; a.serveChoice = null; a.holdingBall = false; a.moveTarget = null; }
+    for (const a of this.athletes) { a.swing = null; a.read = null; a.serveChoice = null; a.holdingBall = false; a.moveTarget = null; a.guideSpot = null; }
   }
 
   private positionForServe() {
     const s = this.server, r = this.receiver;
-    s.pos.x = clamp(-s.fhX * 0.42, -1, 1); s.pos.z = s.side * (TABLE.halfL + 0.36);
+    // where a server stands depends on the technique: pendulum serves from the backhand corner,
+    // the backhand serve from the middle, reverse / tomahawk in between
+    const sx = { pendulum: 0.55, reverse: 0.44, backhand: 0.05, tomahawk: 0.36 }[s.serveStyle];
+    s.pos.x = clamp(-s.fhX * sx, -1, 1); s.pos.z = s.side * (TABLE.halfL + 0.36);
     r.pos.x = -r.fhX * 0.22; r.pos.z = r.side * (TABLE.halfL + 0.5 + 0.25 * (r.profile.style === 'chopper' ? 1 : 0));
     s.vel.x = s.vel.z = r.vel.x = r.vel.z = 0;
     s.holdingBall = true;
@@ -263,7 +270,11 @@ export class MatchEngine {
 
   placeBallInHand() {
     const s = this.server;
-    this.ball.p = { x: s.pos.x + s.fhX * 0.05 - s.fhX * 0.12, y: TABLE.H + 0.06, z: s.side * (TABLE.halfL + 0.14) };
+    // ball on the open, flat free hand in front of the chest, behind the end line and above table height
+    // (ITTF 2.06). Forehand serves are played side-on, chest toward the forehand sideline, so "in front of
+    // the chest" is toward the forehand side of where the server stands.
+    const off = { pendulum: 0.22, reverse: 0.2, backhand: 0.12, tomahawk: 0.11 }[s.serveStyle];
+    this.ball.p = { x: s.pos.x + s.fhX * off, y: TABLE.H + 0.06, z: s.side * (TABLE.halfL + 0.14) };
     this.ball.v = { x: 0, y: 0, z: 0 }; this.ball.w = { x: 0, y: 0, z: 0 };
   }
 
@@ -271,7 +282,8 @@ export class MatchEngine {
   toss(choice: ServeChoice) {
     if (this.phase !== 'serveWait') return;
     const s = this.server;
-    s.serveChoice = choice;
+    s.serveChoice = { ...choice, style: choice.style ?? s.serveStyle };
+    s.serveStyle = s.serveChoice.style!;
     s.holdingBall = false;
     this.placeBallInHand();
     this.ball.v = { x: 0, y: 2.45, z: 0 }; // ~30 cm toss (ITTF minimum 16 cm)

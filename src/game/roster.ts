@@ -11,9 +11,9 @@ export interface NPCDef { id: string; name: string; nation: string; style: Style
 export const levelFromRating = (r: number) => Math.max(18, Math.min(92, 20 + (r - 1000) / 20));
 
 export const STORY: Record<string, NPCDef> = {
-  coach: { id: 'coach', name: 'Hana Lindqvist', nation: 'SWE', style: 'allround', hand: 1, rating: 1650, story: true,
+  coach: { id: 'coach', name: 'Henrik Lindqvist', nation: 'SWE', style: 'allround', hand: 1, rating: 1650, story: true,
     bio: 'Former European top-10. Runs the Northside club on a shoestring. Believes footwork is a form of honesty.',
-    looks: { hair: '#d9b46a', hairStyle: 2, shirt: '#1b998b', skin: '#ffdbac', height: 1.7 } },
+    looks: { hair: '#d9b46a', hairStyle: 1, shirt: '#1b998b', skin: '#ffdbac', height: 1.83 } },
   kai: { id: 'kai', name: 'Kai Varga', nation: 'HUN', style: 'looper', hand: -1, rating: 1380, story: true,
     bio: 'Left-handed prodigy from your club. Left at 15 for a national academy. Plays fast, talks faster.',
     looks: { hair: '#1b1b1b', hairStyle: 0, shirt: '#d7263d', trim: '#111111', skin: '#e0ac69', height: 1.82 } },

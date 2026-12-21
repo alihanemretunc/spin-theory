@@ -34,7 +34,7 @@ export function showTraining(career = false) {
   });
   const el = h('div', { class: 'screen panel-screen' }, h('div', { class: 'panel wide tall' },
     h('div', { class: 'panel-head' }, h('div', null, h('h1', null, 'Training Center'),
-      h('div', { class: 'note' }, c ? `Coach Hana feeds. Each session costs ${ENERGY_COST} energy (you have ${Math.round(c.energy)}%) and builds XP and the attributes it trains.` : 'Coach Hana feeds the balls. Scores are saved so you can track your progress.')),
+      h('div', { class: 'note' }, c ? `Coach Henrik feeds. Each session costs ${ENERGY_COST} energy (you have ${Math.round(c.energy)}%) and builds XP and the attributes it trains.` : 'Coach Henrik feeds the balls. Scores are saved so you can track your progress.')),
       btn('Back', back, { cls: 'ghost', hotkey: 'Esc' })),
     h('div', { class: 'scroll pm-body drill-grid' }, ...cards)));
   screens.show({ el, onBack: back });

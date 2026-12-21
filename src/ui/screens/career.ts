@@ -117,7 +117,7 @@ function showCreator() {
           row('Shirt', swatches(SHIRTS, shirt, v => { shirt = v; })),
           row('Skin', swatches(SKINS, skin, v => { skin = v; })),
           row('Hair', swatches(HAIRS, hair, v => { hair = v; })),
-          row('Hair style', segmented<0 | 1 | 2 | 3>([{ value: 0, label: 'Short' }, { value: 1, label: 'Crop' }, { value: 2, label: 'Long' }, { value: 3, label: 'Spiky' }], hairStyle, v => { hairStyle = v; })),
+          row('Hair style', segmented<0 | 1 | 2 | 3>([{ value: 0, label: 'Short crop' }, { value: 1, label: 'Side part' }, { value: 2, label: 'Buzz cut' }, { value: 3, label: 'Textured' }], hairStyle, v => { hairStyle = v; })),
           h('div', { class: 'col-title', style: 'margin-top:18px' }, 'Challenge'),
           row('Opponent sharpness', segmented([{ value: 0.82, label: 'Relaxed' }, { value: 0.95, label: 'Steady' }, { value: 1.05, label: 'Sharp' }, { value: 1.15, label: 'Ruthless' }], difficulty, v => { difficulty = v; }),
             'How precisely AI players time, read and move. Assists are set in Settings.'),

@@ -411,3 +411,14 @@ table.confusion th { color: var(--dim); font-weight: 600; font-size: 12px; }
   .cal-item { grid-template-columns: 44px 12px 1fr 70px; }
   .cal-item > :nth-child(4) { display: none; }
 }
+
+/* Learn to Play lesson card */
+.tut-panel { position: absolute; top: 158px; left: 18px; width: min(380px, 34vw); background: rgba(5, 8, 16, 0.86); border-left: 3px solid #fbbf24; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+.tut-head { display: flex; justify-content: space-between; align-items: center; }
+.tut-prog { font-weight: 700; color: #fbbf24; font-size: 15px; }
+.tut-title { font-size: 22px; font-weight: 700; }
+.tut-text { font-size: 14px; line-height: 1.45; color: #e2e8f0; }
+.tut-keys { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--dim); margin-top: 4px; }
+.tut-keys kbd { margin-right: 2px; }
+.menu-list .btn.hl { border-left: 3px solid #fbbf24; }
+@media (max-width: 760px) { .tut-panel { width: auto; right: 18px; top: 96px; } }

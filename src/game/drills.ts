@@ -14,7 +14,7 @@ export interface DrillDef { id: DrillId; name: string; teaches: string; desc: st
 export const DRILLS: DrillDef[] = [
   { id: 'falkenberg', name: 'Falkenberg Footwork', teaches: 'Footwork · stamina', balls: 30, maxScore: 30, attrs: ['footwork', 'stamina'],
     desc: 'The classic Swedish pattern: backhand, forehand from the backhand corner, then wide forehand. Repeat. Return every ball onto the table.',
-    how: 'Turn footwork assist off in Settings for the real workout. Score = balls returned.' },
+    how: 'Move with WASD between the two corners; turn the footwork guide off in Settings for the real workout. Score = balls returned.' },
   { id: 'loopback', name: 'Loop vs Backspin', teaches: 'Forehand · spin', balls: 20, maxScore: 40, attrs: ['forehand', 'spin'],
     desc: 'Heavy, long backspin balls. Lift them with a loop (LMB) — open the racket if they die in the net. Deep landings score double.',
     how: '2 points for a loop landing in the deep third, 1 for any attacking return on the table, 0 for pushes.' },

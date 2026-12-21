@@ -3,7 +3,7 @@
 import { h, clear } from './dom';
 import { MatchEngine } from '../engine/match';
 import { HumanController, HumanInput } from '../engine/human';
-import { SERVE_SPIN_LABEL, SERVE_LENGTH_LABEL, STROKE_LABEL, StrokeType, ServeSpin } from '../engine/types';
+import { SERVE_SPIN_LABEL, SERVE_LENGTH_LABEL, SERVE_STYLE_LABEL, STROKE_LABEL, StrokeType, ServeSpin } from '../engine/types';
 import { spinLabel } from '../engine/physics';
 import { RPM } from '../game/analytics';
 import { SERVE_KEYS, STROKE_KEYS } from './input';
@@ -19,6 +19,7 @@ export interface HudState {
   lastOppStroke: { stroke: StrokeType; rubber: string } | null;
   showControls: boolean;
   drill?: { title: string; score: string; sub: string } | null;
+  tutorial?: import('../game/session').TutorialHud | null;
 }
 
 const flagColors: Record<string, string[]> = {
@@ -50,6 +51,7 @@ export class Hud {
   private controls: HTMLElement;
   private timing: HTMLElement; private timingFill: HTMLElement;
   private drill: HTMLElement;
+  private tut: HTMLElement; private tutKey = '';
   private eventTitle: HTMLElement;
   private lastWpN = -1;
 
@@ -87,6 +89,7 @@ export class Hud {
       h('div', null, h('kbd', null, 'Wheel'), '/', h('kbd', null, 'Z'), h('kbd', null, 'X'), ' racket angle'),
       h('div', null, h('kbd', null, 'Tab'), ' camera  ', h('kbd', null, 'T'), ' timeout  ', h('kbd', null, 'Esc'), ' pause'));
     this.drill = h('div', { class: 'drill-panel hidden' });
+    this.tut = h('div', { class: 'tut-panel hidden' });
 
     this.el = h('div', { class: 'hud' },
       h('div', { class: 'scoreboard' }, this.eventTitle, sbRow(0), sbRow(1), this.sbHist),
@@ -94,6 +97,7 @@ export class Hud {
         h('div', { class: 'wp-row' }, h('span', { class: 'wp-name' }, a.profile.short), this.wpA, h('div', { class: 'wp-bar' }, this.wpBar), this.wpB, h('span', { class: 'wp-name' }, b.profile.short)),
         this.wpSpark),
       this.drill,
+      this.tut,
       this.msg,
       h('div', { class: 'hud-bl' }, this.angle, h('div', { class: 'stam' }, h('div', { class: 'hud-label' }, 'STAMINA'), h('div', { class: 'bar' }, this.stamina)), this.timing),
       this.charge,
@@ -163,6 +167,21 @@ export class Hud {
       clear(this.drill);
       this.drill.append(h('div', { class: 'hud-label' }, s.drill.title), h('div', { class: 'drill-score' }, s.drill.score), h('div', { class: 'drill-sub' }, s.drill.sub));
     } else this.drill.classList.add('hidden');
+
+    const t = s.tutorial;
+    if (t && !t.done) {
+      const key = `${t.step}|${t.progress}`;
+      if (key !== this.tutKey) {
+        this.tutKey = key;
+        clear(this.tut);
+        this.tut.append(
+          h('div', { class: 'tut-head' }, h('span', { class: 'hud-label' }, `LESSON ${t.step} / ${t.total}`), t.progress ? h('span', { class: 'tut-prog' }, t.progress) : ''),
+          h('div', { class: 'tut-title' }, t.title),
+          h('div', { class: 'tut-text' }, t.text),
+          h('div', { class: 'tut-keys' }, ...t.keys.map(([k, what]) => h('div', null, ...k.split(' ').map(x => h('kbd', null, x)), ' ', what))));
+      }
+      this.tut.classList.remove('hidden');
+    } else this.tut.classList.add('hidden');
   }
 
   shotFeedback(text: string, sub: string, good: boolean) {
@@ -209,7 +228,7 @@ export class Hud {
     const serving = (m.phase === 'serveWait' || m.phase === 'toss') && m.score.server === 0 && !!s.inp;
     this.servePanel.classList.toggle('hidden', !serving);
     if (!serving || !s.inp) return;
-    const key = `${s.inp.serveSpin}|${s.inp.serveLength}|${m.phase}|${s.inp.assists.timing}`;
+    const key = `${s.inp.serveSpin}|${s.inp.serveLength}|${s.inp.serveStyle}|${m.phase}|${s.inp.assists.timing}`;
     if (this.servePanel.dataset.key === key) return;
     this.servePanel.dataset.key = key;
     clear(this.servePanel);
@@ -217,7 +236,8 @@ export class Hud {
       h('div', { class: 'hud-label' }, 'YOUR SERVE'),
       h('div', { class: 'sv-grid' }, ...SERVE_KEYS.map((k: ServeSpin, i) => h('div', { class: `sv-opt ${s.inp!.serveSpin === k ? 'on' : ''}` }, h('kbd', null, String(i + 1)), SERVE_SPIN_LABEL[k]))),
       h('div', { class: 'sv-len' }, h('kbd', null, 'Z'), ...(['short', 'half', 'long'] as const).map(l => h('span', { class: `sv-l ${s.inp!.serveLength === l ? 'on' : ''}` }, SERVE_LENGTH_LABEL[l])), h('kbd', null, 'X')),
-      h('div', { class: 'sv-go' }, m.phase === 'serveWait' ? 'Aim with the mouse · Click / Space to toss' : s.inp.assists.timing ? 'Striking…' : 'Click again to strike — low contact = better'),
+      h('div', { class: 'sv-len' }, h('kbd', null, 'V'), h('span', { class: 'sv-l on' }, SERVE_STYLE_LABEL[s.inp.serveStyle])),
+      h('div', { class: 'sv-go' }, m.phase === 'serveWait' ? 'A / D to choose where you stand · aim with the mouse · Click / Space to toss' : s.inp.assists.timing ? 'Striking…' : 'Click again to strike — low contact = better'),
     );
   }
 

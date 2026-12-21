@@ -20,6 +20,11 @@ export class MatchView {
   private trailCols: THREE.Color[] = [];
   reticle: THREE.Group;
   landing: THREE.Mesh;
+  /** footwork guide: a floor ring where the human should stand for the next ball */
+  guide: THREE.Mesh;
+  private guideMat: THREE.MeshBasicMaterial;
+  /** tutorial: a yellow ring on the floor to walk into */
+  floorTarget: THREE.Mesh;
   private rings: { mesh: THREE.Mesh; t: number }[] = [];
   private root = new THREE.Group();
   private camPos = new THREE.Vector3(0, 2.3, 5);
@@ -69,6 +74,16 @@ export class MatchView {
     this.landing.visible = false;
     this.root.add(this.landing);
 
+    this.guideMat = new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.0, depthWrite: false });
+    this.guide = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 40), this.guideMat);
+    this.guide.rotation.x = -Math.PI / 2;
+    this.guide.visible = false;
+    this.root.add(this.guide);
+    this.floorTarget = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 40), new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.9, depthWrite: false }));
+    this.floorTarget.rotation.x = -Math.PI / 2;
+    this.floorTarget.visible = false;
+    this.root.add(this.floorTarget);
+
     arena.scene.add(this.root);
     this.unsub = m.on(e => this.onEvent(e));
   }
@@ -110,6 +125,11 @@ export class MatchView {
       this.root.add(m);
       return m;
     });
+  }
+
+  setFloorTarget(p: { x: number; z: number } | null) {
+    this.floorTarget.visible = !!p;
+    if (p) this.floorTarget.position.set(p.x, 0.007, p.z);
   }
 
   update(time: number, dt: number, showReticle: boolean) {
@@ -169,6 +189,15 @@ export class MatchView {
       const ev = m.path.events.find(e => e.ev.kind === 'table');
       if (ev && ev.ev.kind === 'table') { this.landing.visible = true; this.landing.position.set(ev.ev.x, TABLE.H + 0.003, ev.ev.z); }
     }
+    // footwork guide (human only): cyan while you are on the way, green once you are in position
+    const me = m.athletes[0], gs = me.guideSpot;
+    if (gs && (m.phase === 'rally')) {
+      const d = Math.hypot(me.pos.x - gs.x, me.pos.z - gs.z);
+      this.guide.visible = true;
+      this.guide.position.set(gs.x, 0.006, gs.z);
+      this.guideMat.color.set(d < 0.22 ? '#4ade80' : '#22d3ee');
+      this.guideMat.opacity = Math.min(0.85, this.guideMat.opacity + dt * 5);
+    } else { this.guideMat.opacity = Math.max(0, this.guideMat.opacity - dt * 5); this.guide.visible = this.guideMat.opacity > 0.01; }
     for (const r of this.rings) {
       r.t += dt;
       r.mesh.scale.setScalar(1 + r.t * 6);

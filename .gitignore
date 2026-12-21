@@ -5,3 +5,4 @@ out/
 *.log
 sim-report.json
 sim-gap.json
+.claude/

@@ -79,7 +79,7 @@ class App {
     const s = save.settings;
     this.arena.setShadows(s.shadows);
     sfx.setVolume(s.volume); sfx.musicVolume = s.music; sfx.voice = s.voice;
-    if (this.session) { this.session.view.opts.spinVision = s.spinVision; this.session.view.opts.showLanding = s.showLanding; this.session.inp.assists = { ...s.assists }; }
+    if (this.session) { this.session.view.opts.spinVision = s.spinVision; this.session.view.opts.showLanding = s.showLanding; this.session.inp.assists = { ...(this.session.cfg.assists ?? s.assists) }; }
     persist();
   }
 }

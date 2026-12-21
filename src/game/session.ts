@@ -1,7 +1,7 @@
 // A playable match: engine + 3D view + HUD + input + sound + the live win-probability model.
 
 import { MatchEngine, MatchEvent, PointRecord, Controller, PointReason } from '../engine/match';
-import { HumanController, newHumanInput, HumanInput } from '../engine/human';
+import { HumanController, newHumanInput, HumanInput, Assists } from '../engine/human';
 import { AIController, Brain } from '../engine/ai';
 import { AthleteProfile, StrokeType, STROKE_LABEL } from '../engine/types';
 import { MatchFormat, PlayerIdx } from '../engine/rules';
@@ -26,7 +26,13 @@ export interface SessionConfig {
   oppController?: Controller;
   meController?: Controller;
   firstServer?: PlayerIdx;
+  /** overrides for guided modes (tutorial): game speed and assists, without touching the saved settings */
+  tempo?: number;
+  assists?: Assists;
 }
+
+/** What the Learn-to-Play lesson shows on screen. */
+export interface TutorialHud { step: number; total: number; title: string; text: string; keys: [string, string][]; progress: string; done: boolean }
 
 export interface SessionResult { won: boolean; m: MatchEngine; points: PointRecord[]; winProb: number[]; stats: MatchStats; aborted: boolean; cfg: SessionConfig }
 
@@ -65,11 +71,12 @@ export class MatchSession {
   private time = 0;
   timeoutPending = false;
   drillHud: { title: string; score: string; sub: string } | null = null;
+  tutorialHud: TutorialHud | null = null;
   private unsub: () => void;
 
   constructor(public arena: Arena, public cfg: SessionConfig, public settings: Settings, public hooks: SessionHooks = {}, hudRoot?: HTMLElement) {
     this.inp = newHumanInput();
-    this.inp.assists = { ...settings.assists };
+    this.inp.assists = { ...(cfg.assists ?? settings.assists) };
     if (cfg.demo) {
       const a = new AIController({ level: 1, seed: cfg.seed + 1 });
       this.ai = cfg.oppController ?? new AIController({ level: 1, seed: cfg.seed + 2 });
@@ -239,7 +246,7 @@ export class MatchSession {
 
   update(dtReal: number) {
     if (this.paused || this.ended) return;
-    const tempo = this.cfg.demo ? 0.85 : this.settings.tempo;
+    const tempo = this.cfg.demo ? 0.85 : this.cfg.tempo ?? this.settings.tempo;
     const dt = Math.min(dtReal, 0.1) * tempo;
     this.time += dt;
     this.input?.update(dtReal);
@@ -251,7 +258,7 @@ export class MatchSession {
     if (this.hud) {
       this.hud.update({
         m: this.m, hc: this.hc, inp: this.inp, charge: this.input?.chargeLevel ?? 0, winProb: this.winProb, title: this.cfg.title,
-        lastOppStroke: this.lastOppStroke, showControls: this.settings.showControls, drill: this.drillHud,
+        lastOppStroke: this.lastOppStroke, showControls: this.settings.showControls, drill: this.drillHud, tutorial: this.tutorialHud,
       }, dtReal);
     }
     if (this.endTimer > 0) {

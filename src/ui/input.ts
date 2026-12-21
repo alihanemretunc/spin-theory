@@ -2,7 +2,7 @@
 // while you are serving and play strokes during the rally.
 
 import { HumanInput } from '../engine/human';
-import { ServeSpin, StrokeType } from '../engine/types';
+import { ServeSpin, StrokeType, SERVE_STYLES } from '../engine/types';
 import { TABLE } from '../engine/physics';
 import { clamp } from '../engine/math';
 
@@ -81,6 +81,7 @@ export class InputManager {
       if (digit) { this.inp.serveSpin = SERVE_KEYS[+digit[1] - 1]; return; }
       if (e.code === 'KeyZ') { this.inp.serveLength = this.inp.serveLength === 'long' ? 'half' : 'short'; return; }
       if (e.code === 'KeyX') { this.inp.serveLength = this.inp.serveLength === 'short' ? 'half' : 'long'; return; }
+      if (e.code === 'KeyV') { this.inp.serveStyle = SERVE_STYLES[(SERVE_STYLES.indexOf(this.inp.serveStyle) + 1) % SERVE_STYLES.length]; return; }
       if (e.code === 'Space') { e.preventDefault(); this.inp.queue.push({ kind: 'serve' }); return; }
       return;
     }

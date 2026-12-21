@@ -6,6 +6,8 @@ export type Wing = 'fh' | 'bh';
 export type StrokeType = 'loop' | 'drive' | 'smash' | 'flick' | 'push' | 'block' | 'chop' | 'lob' | 'serve';
 export type ServeSpin = 'back' | 'top' | 'side' | 'sideBack' | 'sideTop' | 'noSpin';
 export type ServeLength = 'short' | 'half' | 'long';
+/** Serve technique: decides the server's stance and the direction of the sidespin. */
+export type ServeStyle = 'pendulum' | 'reverse' | 'backhand' | 'tomahawk';
 export type RubberType = 'inverted' | 'shortPips' | 'longPips' | 'anti';
 export type Grip = 'shakehand' | 'penhold';
 export type StyleId = 'looper' | 'allround' | 'hitter' | 'penhold' | 'chopper' | 'blocker';
@@ -55,11 +57,17 @@ export interface AthleteProfile {
   perks?: string[];
 }
 
-export interface ServeChoice { spin: ServeSpin; length: ServeLength; target: { x: number; z: number } }
+export interface ServeChoice { spin: ServeSpin; length: ServeLength; target: { x: number; z: number }; style?: ServeStyle }
 
 export const SERVE_SPIN_LABEL: Record<ServeSpin, string> = {
-  back: 'Backspin', top: 'Topspin', side: 'Pendulum side', sideBack: 'Side-backspin', sideTop: 'Side-topspin', noSpin: 'No-spin (float)',
+  back: 'Backspin', top: 'Topspin', side: 'Sidespin', sideBack: 'Side-backspin', sideTop: 'Side-topspin', noSpin: 'No-spin (float)',
 };
+export const SERVE_STYLES: ServeStyle[] = ['pendulum', 'reverse', 'backhand', 'tomahawk'];
+export const SERVE_STYLE_LABEL: Record<ServeStyle, string> = {
+  pendulum: 'Forehand pendulum', reverse: 'Reverse pendulum', backhand: 'Backhand serve', tomahawk: 'Tomahawk',
+};
+/** Sign of the sidespin a technique produces (the pendulum family curves one way, the others the opposite way). */
+export const SERVE_STYLE_SIDE: Record<ServeStyle, 1 | -1> = { pendulum: 1, reverse: -1, backhand: -1, tomahawk: -1 };
 export const SERVE_LENGTH_LABEL: Record<ServeLength, string> = { short: 'Short', half: 'Half-long', long: 'Long' };
 
 export const STROKE_LABEL: Record<StrokeType, string> = {

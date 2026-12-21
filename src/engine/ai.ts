@@ -6,7 +6,7 @@
 import { Athlete, Controller, MatchEngine, MatchEvent, contactQuality, ShotRecord } from './match';
 import { PHYS, TABLE, SURFACE_Y } from './physics';
 import { Rng, V3, clamp } from './math';
-import { ServeChoice, ServeLength, ServeSpin, StrokeType, Wing, StyleId } from './types';
+import { ServeChoice, ServeLength, ServeSpin, ServeStyle, StrokeType, Wing, StyleId } from './types';
 import { STROKES } from './stroke';
 
 // ------------------------------------------------------------------ bandit brain
@@ -201,6 +201,14 @@ export function lastOwnStroke(m: MatchEngine, idx: number): StrokeType | undefin
 
 // ------------------------------------------------------------------ AI controller
 
+/** Serve technique for the next point: mostly forehand pendulum (as on the pro tour), with some variety.
+ *  Deterministic per point and does not consume the AI's random stream. */
+export function pickServeStyle(me: Athlete, pointNo: number): ServeStyle {
+  const r = (((pointNo + 1) * 2654435761 + me.idx * 40503 + me.profile.id.length * 977) >>> 0) % 100;
+  if (me.profile.style === 'penhold') return r < 55 ? 'pendulum' : r < 85 ? 'reverse' : 'tomahawk';
+  return r < 62 ? 'pendulum' : r < 76 ? 'reverse' : r < 89 ? 'backhand' : 'tomahawk';
+}
+
 export interface AIOptions {
   brain?: Brain;
   /** 0.6 (easy) .. 1.2 (brutal): scales reaction and timing precision */
@@ -239,6 +247,7 @@ export class AIController implements Controller {
     switch (m.phase) {
       case 'prePoint': case 'pointOver': case 'matchOver':
         me.moveTarget = me.readyPos(); this.plan = null; this.serveAt = null; this.strikeAt = null; me.sprint = false;
+        me.serveStyle = pickServeStyle(me, m.points.length);
         return;
       case 'serveWait':
         if (m.server === me) {

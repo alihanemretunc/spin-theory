@@ -10,7 +10,7 @@
 
 import { BallState, NET, PHYS, TABLE, SURFACE_Y, spinComponents, spinFrom, stepBall } from './physics';
 import { Rng, V3, clamp, lerp } from './math';
-import { Attributes, Blade, Hand, Rubber, ServeChoice, Side, StrokeType, Wing } from './types';
+import { Attributes, Blade, Hand, Rubber, ServeChoice, Side, StrokeType, Wing, SERVE_STYLE_SIDE } from './types';
 
 export interface StrokeDef {
   lead: number;               // seconds from swing start to contact
@@ -485,7 +485,7 @@ export function serveSpinFor(h: HitterInfo, choice: ServeChoice): { top: number;
   // long serves trade spin for pace (a heavy-spin long serve has almost no margin between net and end line)
   const lengthK = choice.length === 'short' ? 1 : choice.length === 'half' ? 0.85 : 0.65;
   const k = (0.62 + 0.38 * (h.attrs.serve / 100)) * h.fh.spin * (0.7 + 0.3 * h.attrs.spin / 100) * lengthK;
-  return { top: base.top * k, side: base.side * k * h.hand };
+  return { top: base.top * k, side: base.side * k * h.hand * SERVE_STYLE_SIDE[choice.style ?? 'pendulum'] };
 }
 
 /** quality: 0..1 from toss timing (low, crisp contact = 1). */

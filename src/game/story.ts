@@ -8,8 +8,8 @@ export interface Line { who: Speaker; text: string }
 export interface Scene { id: string; title?: string; lines: Line[] }
 
 export const SPEAKERS: Record<Speaker, { name: string; role: string; color: string; initials: string }> = {
-  hana: { name: 'Hana Lindqvist', role: 'Coach · Northside TTC', color: '#1b998b', initials: 'HL' },
-  selin: { name: 'Selin Aydın', role: 'Performance analyst', color: '#8b5cf6', initials: 'SA' },
+  hana: { name: 'Henrik Lindqvist', role: 'Coach · Northside TTC', color: '#1b998b', initials: 'HL' },
+  selin: { name: 'Selim Aydın', role: 'Performance analyst', color: '#8b5cf6', initials: 'SA' },
   kai: { name: 'Kai Varga', role: 'Rival', color: '#d7263d', initials: 'KV' },
   oskar: { name: 'Oskar Brandt', role: '"The Wall of Kassel"', color: '#c9a227', initials: 'OB' },
   ren: { name: 'Ren Takeda', role: 'Penhold serve master', color: '#e5e7eb', initials: 'RT' },
@@ -26,9 +26,9 @@ export const SCENES: Record<string, Scene> = {
     ['hana', 'You\'re early. Good. Early is the only advantage that costs nothing.'],
     ['hana', 'Three years ago two kids trained on table three. One of them left for the national academy at fifteen. Kai Varga. Left-handed, fast, and he never once picked up the balls.'],
     ['hana', 'The other one is standing in front of me. Rating 1200. Nobody has heard of you. That\'s about to change.'],
-    ['selin', 'Hi — Selin. I measure things. Ball speed, spin, where you put the ball and where you lose points.'],
+    ['selin', 'Hi — Selim. I measure things. Ball speed, spin, where you put the ball and where you lose points.'],
     ['selin', 'Every match you play, I log every shot. After it, you get the numbers. During it, you get one timeout — use it and I\'ll tell you what the data says.'],
-    ['hana', 'And she\'s going to tell you things you don\'t want to hear. Listen to her anyway.'],
+    ['hana', 'And he\'s going to tell you things you don\'t want to hear. Listen to him anyway.'],
     ['hana', 'The circuit runs every other week: club opens, regional challengers, then the real circuit — Contender, Star, Champions, Masters. Best eight results in a year make your ranking. The top sixteen go to the Finals.'],
     ['hana', 'Start small. Win a club open. Then we\'ll talk about Kai.'],
   ),
@@ -53,7 +53,7 @@ export const SCENES: Record<string, Scene> = {
     ['kai', 'Don\'t take it personally. It\'s statistics.'],
     ['selin', 'He\'s not bluffing. I want to check something.'],
   ),
-  brain: S('brain', 'Selin\'s discovery',
+  brain: S('brain', 'Selim\'s discovery',
     ['selin', 'I went through Kai\'s placements against you, shot by shot. He isn\'t following a fixed plan. He\'s exploring.'],
     ['selin', 'Early in a match he tries every zone. Then he keeps hitting the ones that worked — but never stops testing the others completely. That\'s a multi-armed bandit. Thompson sampling, almost certainly.'],
     ['selin', 'For each zone he keeps a belief: a Beta distribution over "how often does this cause trouble". He samples from those beliefs, picks the best sample, and updates after every point.'],
