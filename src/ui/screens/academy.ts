@@ -15,40 +15,40 @@ import { RPM } from '../../game/analytics';
 
 // ------------------------------------------------------------------ data (verified facts only)
 
-export const OLYMPIC: { year: number; city: string; men: [string, string]; women: [string, string] }[] = [
-  { year: 1988, city: 'Seoul', men: ['Yoo Nam-kyu', 'KOR'], women: ['Chen Jing', 'CHN'] },
-  { year: 1992, city: 'Barcelona', men: ['Jan-Ove Waldner', 'SWE'], women: ['Deng Yaping', 'CHN'] },
-  { year: 1996, city: 'Atlanta', men: ['Liu Guoliang', 'CHN'], women: ['Deng Yaping', 'CHN'] },
-  { year: 2000, city: 'Sydney', men: ['Kong Linghui', 'CHN'], women: ['Wang Nan', 'CHN'] },
-  { year: 2004, city: 'Athens', men: ['Ryu Seung-min', 'KOR'], women: ['Zhang Yining', 'CHN'] },
-  { year: 2008, city: 'Beijing', men: ['Ma Lin', 'CHN'], women: ['Zhang Yining', 'CHN'] },
-  { year: 2012, city: 'London', men: ['Zhang Jike', 'CHN'], women: ['Li Xiaoxia', 'CHN'] },
-  { year: 2016, city: 'Rio de Janeiro', men: ['Ma Long', 'CHN'], women: ['Ding Ning', 'CHN'] },
-  { year: 2021, city: 'Tokyo (2020 Games)', men: ['Ma Long', 'CHN'], women: ['Chen Meng', 'CHN'] },
-  { year: 2024, city: 'Paris', men: ['Fan Zhendong', 'CHN'], women: ['Chen Meng', 'CHN'] },
+export const OLYMPIC: { year: number; city: string; men: [string, string] }[] = [
+  { year: 1988, city: 'Seoul', men: ['Yoo Nam-kyu', 'KOR'] },
+  { year: 1992, city: 'Barcelona', men: ['Jan-Ove Waldner', 'SWE'] },
+  { year: 1996, city: 'Atlanta', men: ['Liu Guoliang', 'CHN'] },
+  { year: 2000, city: 'Sydney', men: ['Kong Linghui', 'CHN'] },
+  { year: 2004, city: 'Athens', men: ['Ryu Seung-min', 'KOR'] },
+  { year: 2008, city: 'Beijing', men: ['Ma Lin', 'CHN'] },
+  { year: 2012, city: 'London', men: ['Zhang Jike', 'CHN'] },
+  { year: 2016, city: 'Rio de Janeiro', men: ['Ma Long', 'CHN'] },
+  { year: 2021, city: 'Tokyo (2020 Games)', men: ['Ma Long', 'CHN'] },
+  { year: 2024, city: 'Paris', men: ['Fan Zhendong', 'CHN'] },
 ];
 
-export const WORLDS: { year: number; men: [string, string]; women: [string, string] }[] = [
-  { year: 2001, men: ['Wang Liqin', 'CHN'], women: ['Wang Nan', 'CHN'] },
-  { year: 2003, men: ['Werner Schlager', 'AUT'], women: ['Wang Nan', 'CHN'] },
-  { year: 2005, men: ['Wang Liqin', 'CHN'], women: ['Zhang Yining', 'CHN'] },
-  { year: 2007, men: ['Wang Liqin', 'CHN'], women: ['Guo Yue', 'CHN'] },
-  { year: 2009, men: ['Wang Hao', 'CHN'], women: ['Zhang Yining', 'CHN'] },
-  { year: 2011, men: ['Zhang Jike', 'CHN'], women: ['Ding Ning', 'CHN'] },
-  { year: 2013, men: ['Zhang Jike', 'CHN'], women: ['Li Xiaoxia', 'CHN'] },
-  { year: 2015, men: ['Ma Long', 'CHN'], women: ['Ding Ning', 'CHN'] },
-  { year: 2017, men: ['Ma Long', 'CHN'], women: ['Ding Ning', 'CHN'] },
-  { year: 2019, men: ['Ma Long', 'CHN'], women: ['Liu Shiwen', 'CHN'] },
-  { year: 2021, men: ['Fan Zhendong', 'CHN'], women: ['Wang Manyu', 'CHN'] },
-  { year: 2023, men: ['Fan Zhendong', 'CHN'], women: ['Sun Yingsha', 'CHN'] },
-  { year: 2025, men: ['Wang Chuqin', 'CHN'], women: ['Sun Yingsha', 'CHN'] },
+export const WORLDS: { year: number; men: [string, string] }[] = [
+  { year: 2001, men: ['Wang Liqin', 'CHN'] },
+  { year: 2003, men: ['Werner Schlager', 'AUT'] },
+  { year: 2005, men: ['Wang Liqin', 'CHN'] },
+  { year: 2007, men: ['Wang Liqin', 'CHN'] },
+  { year: 2009, men: ['Wang Hao', 'CHN'] },
+  { year: 2011, men: ['Zhang Jike', 'CHN'] },
+  { year: 2013, men: ['Zhang Jike', 'CHN'] },
+  { year: 2015, men: ['Ma Long', 'CHN'] },
+  { year: 2017, men: ['Ma Long', 'CHN'] },
+  { year: 2019, men: ['Ma Long', 'CHN'] },
+  { year: 2021, men: ['Fan Zhendong', 'CHN'] },
+  { year: 2023, men: ['Fan Zhendong', 'CHN'] },
+  { year: 2025, men: ['Wang Chuqin', 'CHN'] },
 ];
 
 const TIMELINE: { year: string; title: string; text: string; rule?: boolean }[] = [
   { year: '1926', title: 'The ITTF is founded', text: 'Provisionally in Berlin in January, formally in London in December, alongside the first World Championships. Ivor Montagu becomes the first president.' },
   { year: '1950s', title: 'Japan and the sponge', text: 'Japanese players bring sponge rubber to the top: Ichiro Ogimura wins the world title in 1954 and 1956, Toshiaki Tanaka in 1955 and 1957.' },
   { year: '1959', title: 'Rong Guotuan in Dortmund', text: 'Rong Guotuan wins the men\'s world title, China\'s first world champion — the start of a dynasty.' },
-  { year: '1988', title: 'Olympic debut', text: 'Table tennis joins the Olympic programme in Seoul. Yoo Nam-kyu and Chen Jing win the first singles golds.' },
+  { year: '1988', title: 'Olympic debut', text: 'Table tennis joins the Olympic programme in Seoul. Yoo Nam-kyu of South Korea wins the first men\'s singles gold.' },
   { year: '2000', title: 'The 40 mm ball', text: 'From 1 October 2000 the ball grows from 38 to 40 mm: slower, less spin, longer rallies for spectators.', rule: true },
   { year: '2001', title: '11-point games', text: 'From 1 September 2001 games go to 11 instead of 21, with service changing every two points: every point matters more.', rule: true },
   { year: '2002', title: 'No more hidden serves', text: 'From 1 September 2002 the ball must stay visible to the receiver throughout the service — no hiding contact with the arm or body.', rule: true },
@@ -56,22 +56,17 @@ const TIMELINE: { year: string; title: string; text: string; rule?: boolean }[] 
   { year: '2014', title: 'Plastic ball', text: 'From 1 July 2014 the celluloid ball gives way to plastic (poly) balls: slightly less spin and speed than celluloid.', rule: true },
   { year: '2019', title: 'World Table Tennis', text: 'WTT is announced as the new professional tour. Its first event is played in Macao in November 2020.' },
   { year: '2021', title: 'Coloured rubbers', text: 'From 1 October 2021 rubbers may be coloured — one side must stay black.', rule: true },
-  { year: '2024', title: 'Paris', text: 'Fan Zhendong completes his Grand Slam; Truls Möregårdh takes silver and Félix Lebrun bronze. Chen Meng retains the women\'s title ahead of Sun Yingsha, with Hina Hayata in bronze.' },
-  { year: '2025', title: 'New names', text: 'Wang Chuqin wins the men\'s world title (beating Hugo Calderano 4-1), Sun Yingsha retains hers against Wang Manyu 4-3, and Calderano wins the World Cup in Macao against Lin Shidong 4-1.' },
+  { year: '2024', title: 'Paris', text: 'Fan Zhendong completes his Grand Slam; Truls Möregårdh takes silver and Félix Lebrun bronze.' },
+  { year: '2025', title: 'New names', text: 'Wang Chuqin wins the men\'s world title (beating Hugo Calderano 4-1), and Calderano wins the World Cup in Macao against Lin Shidong 4-1.' },
 ];
 
 const LEGENDS: { name: string; nation: string; tag: string; facts: string[]; lesson: string }[] = [
   { name: 'Jan-Ove Waldner', nation: 'SWE', tag: 'The Mozart of table tennis', facts: ['World champion 1989 and 1997', 'Olympic champion 1992'], lesson: 'Variation and disguise: the same motion produced different spins. Read the racket, not the arm.' },
-  { name: 'Deng Yaping', nation: 'CHN', tag: 'Speed and will', facts: ['Olympic champion 1992 and 1996'], lesson: 'Fast footwork and close-to-table tempo: take the ball early and your opponent has no time to set.' },
   { name: 'Liu Guoliang', nation: 'CHN', tag: 'Penhold innovator', facts: ['Olympic champion 1996', 'Pioneered the reverse penhold backhand'], lesson: 'Innovation wins: the reverse backhand gave penholders a topspin backhand.' },
   { name: 'Wang Hao', nation: 'CHN', tag: 'Reverse penhold master', facts: ['World champion 2009', 'Perfected the reverse penhold backhand'], lesson: 'A technical weakness can be rebuilt into a weapon.' },
-  { name: 'Zhang Yining', nation: 'CHN', tag: 'Total control', facts: ['Olympic champion 2004 and 2008', 'World champion 2005 and 2009'], lesson: 'Low error rate beats high winner rate. Look at your unforced errors first.' },
   { name: 'Zhang Jike', nation: 'CHN', tag: 'Fastest Grand Slam', facts: ['World champion 2011 and 2013', 'Olympic champion 2012', 'Grand Slam in 445 days'], lesson: 'Aggression on the receive: attack the short serve instead of waiting for the long one.' },
   { name: 'Ma Long', nation: 'CHN', tag: 'The Dragon', facts: ['World champion 2015, 2017, 2019', 'Olympic champion 2016 and 2021', 'Double Grand Slam'], lesson: 'No weaknesses: complete forehand, backhand, serve and receive. Balance your radar.' },
-  { name: 'Ding Ning', nation: 'CHN', tag: 'Serve artist', facts: ['World champion 2011, 2015, 2017', 'Olympic champion 2016'], lesson: 'A varied serve sets up the third ball. Check your own serve-and-attack numbers on the post-match screen.' },
   { name: 'Fan Zhendong', nation: 'CHN', tag: 'Power from the backhand', facts: ['World champion 2021 and 2023', 'Olympic champion 2024 — completing the Grand Slam'], lesson: 'Backhand power close to the table: counter-topspin is now the main rally shot.' },
-  { name: 'Chen Meng', nation: 'CHN', tag: 'Back-to-back gold', facts: ['Olympic champion 2021 and 2024'], lesson: 'Consistency under pressure: the mental attribute matters most at 9-9.' },
-  { name: 'Sun Yingsha', nation: 'CHN', tag: 'Speed of the modern game', facts: ['World champion 2023 and 2025', 'Olympic silver 2024'], lesson: 'Tempo: rising-ball contact gives your opponent less time.' },
   { name: 'Werner Schlager', nation: 'AUT', tag: 'The tactician', facts: ['World champion 2003'], lesson: 'The only non-Chinese men\'s world champion between 2001 and 2025. Intelligence wins: placement and serve-receive plans.' },
   { name: 'Hugo Calderano', nation: 'BRA', tag: 'Athletic power', facts: ['World Cup winner 2025 (Macao)', 'World Championship finalist 2025'], lesson: 'Physical power from far back and a big forehand: footwork is a weapon.' },
   { name: 'Truls Möregårdh', nation: 'SWE', tag: 'Creativity', facts: ['Olympic silver 2024'], lesson: 'Unpredictable shot choice beats pattern-recognition: vary your placement.' },
@@ -311,21 +306,21 @@ function countBy(names: [string, string][]): Map<string, number> {
 }
 
 function historyTab(): HTMLElement {
-  const olyNat = countBy(OLYMPIC.flatMap(o => [o.men, o.women]));
+  const olyNat = countBy(OLYMPIC.map(o => o.men));
   const worldsPl = new Map<string, number>();
-  for (const w of WORLDS) for (const pl of [w.men, w.women]) worldsPl.set(pl[0], (worldsPl.get(pl[0]) ?? 0) + 1);
+  for (const w of WORLDS) worldsPl.set(w.men[0], (worldsPl.get(w.men[0]) ?? 0) + 1);
   const topPl = [...worldsPl.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   const champsTable = (title: string, rows: HTMLElement[], head: string[]) => section(title, h('table', { class: 'data' }, h('thead', null, h('tr', null, ...head.map(x => h('th', null, x)))), h('tbody', null, ...rows)));
-  const chn = (olyNat.get('CHN') ?? 0), total = OLYMPIC.length * 2;
+  const chn = (olyNat.get('CHN') ?? 0), total = OLYMPIC.length;
   return h('div', { class: 'ac-grid' },
     section('Timeline', h('div', { class: 'timeline' }, ...TIMELINE.map(t => h('div', { class: `tl-item ${t.rule ? 'rule' : ''}` }, h('div', { class: 'tl-year' }, t.year), h('div', null, h('div', { class: 'tl-title' }, t.title, t.rule ? h('span', { class: 'tl-tag' }, 'RULE') : null), h('div', { class: 'tl-text' }, t.text)))))),
-    section('Olympic singles gold medals by nation, 1988–2024',
+    section('Men\'s Olympic singles golds by nation, 1988–2024',
       barChart(520, [...olyNat.entries()].sort((a, b) => b[1] - a[1]).map(([n, v]) => ({ label: n, value: v, color: n === 'CHN' ? C.bad : C.me, note: `${v} of ${total}` })), { labelW: 60 }),
-      p(`China has won ${chn} of the ${total} Olympic singles titles (${fmtPct(chn / total)}). Since 2008 China has won every one.`)),
-    section('Most world singles titles, 2001–2025',
+      p(`China has won ${chn} of the ${total} men's Olympic singles titles (${fmtPct(chn / total)}). Since 2008 China has won every one.`)),
+    section('Most men\'s world singles titles, 2001–2025',
       barChart(520, topPl.map(([n, v]) => ({ label: n, value: v, color: C.warn, note: `${v}` })), { labelW: 140 })),
-    champsTable('Olympic champions', OLYMPIC.map(o => h('tr', null, h('td', null, String(o.year)), h('td', { class: 'dim' }, o.city), h('td', null, flag(o.men[1]), ' ', o.men[0]), h('td', null, flag(o.women[1]), ' ', o.women[0]))), ['Year', 'Host', 'Men', 'Women']),
-    champsTable('World champions (singles)', WORLDS.map(w => h('tr', null, h('td', null, String(w.year)), h('td', null, flag(w.men[1]), ' ', w.men[0]), h('td', null, flag(w.women[1]), ' ', w.women[0]))), ['Year', 'Men', 'Women']),
+    champsTable('Olympic champions (men\'s singles)', OLYMPIC.map(o => h('tr', null, h('td', null, String(o.year)), h('td', { class: 'dim' }, o.city), h('td', null, flag(o.men[1]), ' ', o.men[0]))), ['Year', 'Host', 'Champion']),
+    champsTable('World champions (men\'s singles)', WORLDS.map(w => h('tr', null, h('td', null, String(w.year)), h('td', null, flag(w.men[1]), ' ', w.men[0]))), ['Year', 'Champion']),
     section('Note', p('Career mode uses a fictional circuit and fictional players. The history here is real.')),
   );
 }
