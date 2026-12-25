@@ -2,7 +2,8 @@
 
 import { h, btn, screens, toast, fmtPct } from '../dom';
 import { save, persist } from '../../game/state';
-import { DRILLS, DrillDef, DrillRun, DrillResult, FeederController, SPIN_CLASSES, SPIN_CLASS_LABEL } from '../../game/drills';
+import { DRILLS, DRILL_GROUPS, DrillDef, DrillRun, DrillResult, FeederController, SPIN_CLASSES, SPIN_CLASS_LABEL } from '../../game/drills';
+import { PartnerController } from '../../game/routines';
 import { STORY, npcProfile } from '../../game/roster';
 import { runMatch, quickPlayer, showControls, showMainMenu } from './menu';
 import { showHub } from './career';
@@ -20,7 +21,7 @@ const ENERGY_COST = 15;
 export function showTraining(career = false) {
   const back = () => (career && save.career ? showHub() : showMainMenu());
   const c = career ? save.career : null;
-  const cards = DRILLS.map(d => {
+  const card = (d: DrillDef) => {
     const rec = save.drills[d.id];
     const hist = rec?.history.map(x => x.score) ?? [];
     return h('div', { class: 'drill-card' },
@@ -31,13 +32,13 @@ export function showTraining(career = false) {
         h('div', { class: 'dc-best' }, rec ? `Best ${rec.best} / ${d.maxScore} · ${rec.history.length} sessions` : 'Not attempted'),
         hist.length >= 2 ? lineChart(160, 44, [{ values: hist.slice(-20), color: C.me }], { yMin: 0, yMax: d.maxScore, yFmt: () => '' }) : null,
         btn('Start', () => startDrill(d, career), { cls: 'primary', disabled: !!c && c.energy < ENERGY_COST })));
-  });
+  };
   const el = h('div', { class: 'screen panel-screen' }, h('div', { class: 'panel wide tall' },
     h('div', { class: 'panel-head' }, h('div', null, h('h1', null, 'Training Center'),
       h('div', { class: 'note' }, c ? `Coach Henrik feeds. Each session costs ${ENERGY_COST} energy (you have ${Math.round(c.energy)}%) and builds XP and the attributes it trains.` : 'Coach Henrik feeds the balls. Scores are saved so you can track your progress.')),
       h('div', { class: 'head-actions' }, btn('Special shots and controls', () => showControls(() => showTraining(career))), btn('Back', back, { cls: 'ghost', hotkey: 'Esc' }))),
     h('div', { class: 'note', style: 'margin-bottom:10px' }, 'Every drill accepts the special shots too: F smash, R drive, Q flick, E chop, C lob. During a session you find them under Esc → Controls.'),
-    h('div', { class: 'scroll pm-body drill-grid' }, ...cards)));
+    h('div', { class: 'scroll pm-body' }, ...DRILL_GROUPS.flatMap(g => [h('div', { class: 'col-title drill-group' }, g), h('div', { class: 'drill-grid' }, ...DRILLS.filter(d => d.group === g).map(card))]))));
   screens.show({ el, onBack: back });
 }
 
@@ -47,7 +48,7 @@ export function startDrill(d: DrillDef, career: boolean, autoPlayer = false) {
   let run: DrillRun | null = null;
   const session = runMatch(
     { me, opp: coach, format: { bestOf: 1, pointsPerGame: 11 }, seed: (Date.now() & 0xffff) | 1, aiLevel: 1, title: `Training · ${d.name}`, practice: true,
-      oppController: new FeederController(), firstServer: d.id === 'serve' ? 0 : 1, meController: autoPlayer ? new AIController({ level: 1, seed: 5 }) : undefined },
+      oppController: d.routine ? new PartnerController(d.routine, Date.now() & 0xffff) : new FeederController(), firstServer: d.id === 'serve' || d.routine?.serve ? 0 : 1, meController: autoPlayer ? new AIController({ level: 1, seed: 5 }) : undefined },
     () => { if (run) showDrillResult(d, run.result(!run.done), career); },
     undefined,
     { onEvent: e => run?.onEvent(e), onUpdate: dt => run?.update(dt), onSpinGuess: k => run?.onSpinGuess(k) },

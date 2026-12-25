@@ -76,7 +76,9 @@ export class Athlete {
   /** render-only hint for the footwork guide: where this player should stand for the next ball */
   guideSpot: { x: number; z: number; wing: Wing | null } | null = null;
   /** help for a human player (Easy / Normal controls): extra reach, a floor under contact quality, steadier shots */
-  help: { reach: number; floor: number; noise: number } | null = null;
+  help: { reach: number; floor: number; noise: number; speed: number } | null = null;
+  /** render-only: no split steps or bouncing on the toes (human players move only when told to) */
+  still = false;
   /** render-only: the stroke this player is preparing for the incoming ball (set by the controllers) */
   intent: StrokePlan | null = null;
   sprint = false;
@@ -101,9 +103,9 @@ export class Athlete {
   }
   maxSpeed(): number {
     const f = this.profile.attrs.footwork / 100;
-    return (2.2 + 1.7 * f) * (this.sprint ? 1.18 : 1) * (0.78 + 0.22 * this.stamina);
+    return (2.2 + 1.7 * f) * (this.sprint ? 1.18 : 1) * (this.help?.speed ?? 1) * (0.78 + 0.22 * this.stamina);
   }
-  accel(): number { return 8 + 10 * (this.profile.attrs.footwork / 100); }
+  accel(): number { return (8 + 10 * (this.profile.attrs.footwork / 100)) * (this.help?.speed ?? 1); }
   /**
    * Ready position. Everyone serves and receives close to the table; in the rally each style drifts to
    * its natural distance. Defenders only retreat fully after a defensive stroke (chop / lob).

@@ -4,6 +4,7 @@ import { h, btn, segmented, slider, toggle, row, screens, clear, Screen, fmtPct 
 import { app } from '../../app';
 import { save, persist, ASSIST_PRESETS, AssistPreset } from '../../game/state';
 import { sfx } from '../../audio/sfx';
+import { umpire } from '../../audio/umpire';
 import { STORY, FIELD, npcProfile, NPCDef, eloExpected } from '../../game/roster';
 import { makeProfile, overall } from '../../engine/profiles';
 import { ATTR_KEYS, ATTR_LABEL, RUBBER_TYPE_LABEL, STYLE_INFO, StyleId, AthleteProfile } from '../../engine/types';
@@ -64,12 +65,8 @@ export function showMainMenu() {
 
 // ------------------------------------------------------------------ quick match
 
-const QUICK_FORMATS: { label: string; f: MatchFormat }[] = [
-  { label: '1 game', f: { bestOf: 1, pointsPerGame: 11 } },
-  { label: 'Best of 3', f: { bestOf: 3, pointsPerGame: 11 } },
-  { label: 'Best of 5', f: { bestOf: 5, pointsPerGame: 11 } },
-  { label: 'Best of 7', f: { bestOf: 7, pointsPerGame: 11 } },
-];
+/** Every match is best of 5: whoever wins three games first. */
+const FORMAT: MatchFormat = { bestOf: 5, pointsPerGame: 11 };
 
 export function quickPlayer(level: number, style: StyleId): AthleteProfile {
   if (save.career) return save.career.player;
@@ -80,7 +77,6 @@ export function quickPlayer(level: number, style: StyleId): AthleteProfile {
 export function showQuickMatch() {
   const opps: NPCDef[] = [STORY.kai, STORY.oskar, STORY.ren, STORY.zhao, ...FIELD].sort((a, b) => a.rating - b.rating);
   let oppIdx = Math.max(0, opps.findIndex(o => o.id === 'kai'));
-  let fmt = 1;
   let level = save.career ? 0 : 55;
   let style: StyleId = 'looper';
   let aiLevel = 1;
@@ -105,7 +101,7 @@ export function showQuickMatch() {
     const op = npcProfile(o);
     const me = quickPlayer(level, style);
     const pr = priorFromRatings(me.rating, op.rating);
-    const f = QUICK_FORMATS[fmt].f;
+    const f = FORMAT;
     const wp = matchProb(pr.pa, pr.pb, { games: [0, 0], points: [0, 0], format: f, firstServer: 0 }) * 0.5 + matchProb(pr.pa, pr.pb, { games: [0, 0], points: [0, 0], format: f, firstServer: 1 }) * 0.5;
     detail.append(
       h('div', { class: 'scout-head' }, flag(o.nation), h('div', null, h('div', { class: 'scout-name' }, o.name), h('div', { class: 'scout-sub' }, `${STYLE_INFO[o.style].name} · ${o.hand === 1 ? 'right' : 'left'}-handed · rating ${o.rating}`))),
@@ -127,7 +123,7 @@ export function showQuickMatch() {
   };
 
   const settings = h('div', { class: 'qm-settings' },
-    row('Format', segmented(QUICK_FORMATS.map((q, i) => ({ value: i, label: q.label })), fmt, v => { fmt = v; renderDetail(); })),
+    row('Format', h('div', { class: 'note' }, 'Best of 5 games to 11 points')),
     row('AI sharpness', segmented([{ value: 0.75, label: 'Relaxed' }, { value: 0.9, label: 'Steady' }, { value: 1, label: 'Sharp' }, { value: 1.15, label: 'Ruthless' }], aiLevel, v => { aiLevel = v; })),
     save.career ? row('You play as', h('div', { class: 'note' }, `${save.career.player.name} (career profile, overall ${overall(save.career.player.attrs)})`)) :
       row('Your level', slider(25, 90, 1, level, v => { level = v; renderDetail(); }, v => `${v} · ${v < 40 ? 'club' : v < 60 ? 'league' : v < 75 ? 'national' : 'pro'}`)),
@@ -137,7 +133,7 @@ export function showQuickMatch() {
 
   const start = () => {
     const o = opps[oppIdx];
-    const cfg: SessionConfig = { me: quickPlayer(level, style), opp: npcProfile(o), format: QUICK_FORMATS[fmt].f, seed: (Date.now() & 0xffffff) | 1, aiLevel, title: 'Quick Match', brain: new Brain() };
+    const cfg: SessionConfig = { me: quickPlayer(level, style), opp: npcProfile(o), format: FORMAT, seed: (Date.now() & 0xffffff) | 1, aiLevel, title: 'Quick Match', brain: new Brain() };
     showPreMatch(cfg, () => runMatch(cfg, r => { save.quickPlayed++; recordQuickMatch(save, r); persist(); showPostMatch(r, () => showQuickMatch()); }), () => showQuickMatch());
   };
 
@@ -219,12 +215,13 @@ function showEquipment(session: MatchSession, back: () => void) {
 
 /** ITTF: one timeout of up to 1 minute per player per match. We use it for a live analytics briefing. */
 export function showTimeout(session: MatchSession) {
+  umpire.say(['timeout']);
   session.setPaused(true);
   const st = computeStats(session.m.points, 0);
   const ins = coachInsights(st).slice(0, 4);
   let left = 60;
   const timer = h('div', { class: 'timeout-timer' }, '1:00');
-  const resume = () => { stop(); screens.show(null); session.setPaused(false); session.hud?.message('PLAY', 'timeout over', 'info', 1); };
+  const resume = () => { stop(); screens.show(null); session.setPaused(false); umpire.say(['time']); session.hud?.message('PLAY', 'timeout over', 'info', 1); };
   const stop = app.onFrame(dt => {
     left -= dt;
     timer.textContent = `0:${String(Math.max(0, Math.ceil(left))).padStart(2, '0')}`;
@@ -267,8 +264,6 @@ export function showSettings(back: () => void, inMatch = false) {
         h('div', null,
           h('div', { class: 'col-title' }, 'Gameplay'),
           row('Difficulty', presetSelector()),
-          row('Automatic soft return', toggle(s.assists.autoReturn, v => { s.assists.autoReturn = v; apply(); }), 'Easy: if you are in place but press nothing, the ball still goes back gently'),
-          row('Recover after your shot', toggle(s.assists.recover, v => { s.assists.recover = v; apply(); }), 'after you hit, the player steps back to the ready position. Running to the ball is always up to you'),
           row('Footwork ring', toggle(s.assists.guide, v => { s.assists.guide = v; apply(); }), 'shows on the floor where to stand for the next ball'),
           row('Timing assist (Pro)', toggle(s.assists.timing, v => { s.assists.timing = v; apply(); }), 'press early and the swing fires at the best moment'),
           row('Spin reading', segmented([{ value: 'full', label: 'Exact' }, { value: 'read', label: 'Estimated' }, { value: 'pro', label: 'Pro (none)' }], s.assists.read, v => { s.assists.read = v; apply(); }),
@@ -277,7 +272,6 @@ export function showSettings(back: () => void, inMatch = false) {
           row('Spin Vision trail', toggle(s.spinVision, v => { s.spinVision = v; apply(); }), 'orange = topspin, blue = backspin, green = sidespin'),
           row('Landing prediction', toggle(s.showLanding, v => { s.showLanding = v; apply(); })),
           row('Controls overlay', toggle(s.showControls, v => { s.showControls = v; persist(); })),
-          row('Match length (career)', segmented([{ value: 'quick', label: '1 game' }, { value: 'standard', label: 'Best of 3' }, { value: 'full', label: 'Real formats' }], s.matchLength, v => { s.matchLength = v; persist(); })),
         ),
         h('div', null,
           h('div', { class: 'col-title' }, 'Audio & video'),

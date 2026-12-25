@@ -190,12 +190,8 @@ export const nameOf = (c: Career, id: string) => (id === 'player' ? c.player.nam
 export const ratingOf = (c: Career, id: string) => (id === 'player' ? c.player.rating : c.npcRating[id] ?? npcById(id)?.rating ?? 1500);
 
 /** Format for a match in this tier/round according to the match-length setting. */
-export function formatFor(tier: Tier, playersLeft: number, length: 'quick' | 'standard' | 'full'): MatchFormat {
-  if (length === 'quick') return { bestOf: 1, pointsPerGame: 11 };
-  if (length === 'standard') return { bestOf: playersLeft <= 2 && TIER_ORDER.indexOf(tier) >= 4 ? 5 : 3, pointsPerGame: 11 };
-  const big = TIER_ORDER.indexOf(tier) >= 3;
-  return { bestOf: playersLeft <= 2 && big ? 7 : big || playersLeft <= 4 ? 5 : 3, pointsPerGame: 11 };
-}
+/** Every match on the circuit is best of 5. */
+export const MATCH_FORMAT: MatchFormat = { bestOf: 5, pointsPerGame: 11 };
 
 /** Simulate a match between two rated players; returns winner and a plausible score. */
 export function simMatch(ra: number, rb: number, bestOf: number, rng: Rng): { aWins: boolean; score: string } {
@@ -242,7 +238,7 @@ export function advanceRound(c: Career, t: Tournament, playerWon: boolean | null
   const rng = new Rng(t.seed + r * 101);
   const next: string[] = [];
   const left = cur.length;
-  const f = formatFor(t.tier, left, 'standard');
+  const f = MATCH_FORMAT;
   for (let i = 0; i < cur.length; i += 2) {
     const a = cur[i], b = cur[i + 1];
     if (a === 'player' || b === 'player') {

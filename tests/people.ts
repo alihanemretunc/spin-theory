@@ -5,7 +5,7 @@ import { ControlMode, HumanController, Lane, newHumanInput } from '../src/engine
 import { makeProfile } from '../src/engine/profiles';
 import { AthleteProfile } from '../src/engine/types';
 import { Rng } from '../src/engine/math';
-import { ASSIST_PRESETS, PACE } from '../src/game/state';
+import { ASSIST_PRESETS, GENTLE, PACE } from '../src/game/state';
 import { FIELD, STORY, npcProfile } from '../src/game/roster';
 
 interface Person { react: number; spread: number; wrongWay: number; forget: number; press: number }
@@ -19,9 +19,9 @@ export const PEOPLE: Record<string, Person> = {
 export function playAs(who: Person, mode: ControlMode, me: AthleteProfile, opp: AthleteProfile, seed: number, aiLevel = 1) {
   const pr = ASSIST_PRESETS[mode], inp = newHumanInput(); inp.assists = { ...pr.assists };
   const hc = new HumanController(inp), rng = new Rng(seed * 91 + 5);
-  const m = new MatchEngine(me, opp, hc, new AIController({ seed: seed * 7 + 2, level: aiLevel, pace: PACE[mode] }), { format: { bestOf: 1, pointsPerGame: 11 }, seed });
+  const m = new MatchEngine(me, opp, hc, new AIController({ seed: seed * 7 + 2, level: aiLevel, pace: PACE[mode], gentle: GENTLE[mode] }), { format: { bestOf: 1, pointsPerGame: 11 }, seed });
   inp.tempo = pr.tempo;
-  let release = 9e9;
+  let release = 9e9, homeNo = -1, homeAt = 9e9;
   let ballNo = -1, tMove = 9e9, tHit = 9e9, dir = 0, balls = 0, back = 0, onTable = 0, frames = 0, serveAt = 0;
   m.on(e => { if (e.type === 'hit' && e.who === 0 && e.shot.stroke !== 'serve') back++; if (e.type === 'bounce' && e.side === -1 && m.lastHitter === 0 && !m.isServeFlight && m.bouncesSinceHit <= 1) onTable++; });
   const real = 1 / 60;
@@ -42,9 +42,14 @@ export function playAs(who: Person, mode: ControlMode, me: AthleteProfile, opp: 
         if (dir && rng.chance(who.wrongWay)) dir = -dir;
         if (!dir) dir = 0.001;
       }
-      inp.moveX = Math.abs(dir) === 1 ? dir : 0;
+      inp.moveX = Math.abs(dir) === 1 ? dir : 0; inp.moveY = 0;
       if (t >= tHit) { inp.queue.push({ kind: 'hit', lane: (rng.int(0, 2) - 1) as Lane }); tHit = 9e9; inp.holding = true; release = t + rng.range(0.05, 0.75); }
-    } else { inp.moveX = 0; }
+    } else {
+      // walking back to the middle after the own shot, with the same reaction time
+      if (homeNo !== m.curShots.length) { homeNo = m.curShots.length; homeAt = t + Math.max(0.15, who.react + rng.normal() * who.spread); }
+      const back = m.phase === 'rally' && hc.cueHome && t > homeAt ? hc.cue : null;
+      inp.moveX = back === 'left' ? -1 : back === 'right' ? 1 : 0; inp.moveY = back === 'in' ? 1 : back === 'back' ? -1 : 0;
+    }
     m.update(real * pr.tempo);
   }
   const won = m.points.filter(p => p.winner === 0).length;

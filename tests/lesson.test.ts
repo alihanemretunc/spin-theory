@@ -9,7 +9,7 @@ import { TutorialRun, TUT_STEPS } from '../src/game/tutorial';
 
 describe('Learn to Play', () => {
   it('a slow beginner who follows the prompt finishes every step in a few minutes', () => {
-    const inp = newHumanInput(); inp.assists = { mode: 'easy', guide: true, timing: true, read: 'full', autoReturn: false, recover: true };
+    const inp = newHumanInput(); inp.assists = { mode: 'easy', guide: true, timing: true, read: 'full' };
     const hc = new HumanController(inp);
     const m = new MatchEngine(makeProfile({ id: 'you', name: 'You', nation: 'TUR', style: 'looper', level: 50, hand: 1 }), npcProfile(STORY.coach), hc, new FeederController(), { format: { bestOf: 1, pointsPerGame: 11 }, seed: 4242, practice: true, firstServer: 1 });
     let ring = 1, finished = false;

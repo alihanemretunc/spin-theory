@@ -11,7 +11,8 @@ import { MatchView, CameraMode } from '../render/view';
 import { Hud } from '../ui/hud';
 import { InputManager } from '../ui/input';
 import { sfx } from '../audio/sfx';
-import { PACE, Settings } from './state';
+import { umpire } from '../audio/umpire';
+import { GENTLE, PACE, Settings } from './state';
 import { computeStats, MatchStats } from './analytics';
 import { clamp } from '../engine/math';
 
@@ -97,7 +98,7 @@ export class MatchSession {
       this.m = new MatchEngine(cfg.me, cfg.opp, cfg.meController ?? a, this.ai, { format: cfg.format, seed: cfg.seed, practice: cfg.practice, firstServer: cfg.firstServer });
     } else {
       this.hc = new HumanController(this.inp);
-      this.ai = cfg.oppController ?? new AIController({ level: cfg.aiLevel, brain: cfg.brain, seed: cfg.seed + 7, pace: PACE[this.inp.assists.mode] });
+      this.ai = cfg.oppController ?? new AIController({ level: cfg.aiLevel, brain: cfg.brain, seed: cfg.seed + 7, pace: PACE[this.inp.assists.mode], gentle: GENTLE[this.inp.assists.mode] });
       this.m = new MatchEngine(cfg.me, cfg.opp, cfg.meController ?? this.hc, this.ai, { format: cfg.format, seed: cfg.seed, practice: cfg.practice, firstServer: cfg.firstServer });
     }
     this.camIdx = Math.max(0, CAMS.indexOf(settings.camera));
@@ -152,6 +153,11 @@ export class MatchSession {
     const demo = !!this.cfg.demo;
     const vol = demo ? 0.35 : 1;
     switch (e.type) {
+      case 'serveReady': {
+        const sc = m.score;
+        if (!demo && !this.cfg.practice && !m.points.length && sc.points[0] + sc.points[1] === 0) umpire.score(0, 0, 0.3); // "love all"
+        break;
+      }
       case 'hit': {
         const sh = e.shot;
         const pr = m.athletes[e.who].profile, rub = sh.wing === 'fh' ? pr.fh : pr.bh;
@@ -176,7 +182,7 @@ export class MatchSession {
       case 'floor': if (!demo) sfx.floor(e.speed, m.ball.p); break;
       case 'after': if (!demo) { if (e.surface === 'table') sfx.bounce(e.speed, m.ball.p, 0.8); else sfx.floor(e.speed, m.ball.p); } break;
       case 'whiff': if (this.hud && e.who === 0) this.hud.shotFeedback('Missed', this.inp.assists.mode === 'pro' ? 'swing timing or position' : 'just out of reach', false); break;
-      case 'let': if (this.hud) { this.hud.message('LET', 'the serve touched the net — replay', 'info', 1.6); if (this.settings.voice) sfx.call('Let'); } break;
+      case 'let': if (this.hud) { this.hud.message('LET', 'the serve touched the net — replay', 'info', 1.6); if (!demo) umpire.say(['let'], 0.2); } break;
       case 'point': {
         if (!this.cfg.practice) this.winProb.push(this.computeWinProb());
         const rec = e.rec;
@@ -193,9 +199,10 @@ export class MatchSession {
             else if (sc.isGamePoint(0)) flags.push('GAME POINT'); else if (sc.isGamePoint(1)) flags.push(`GAME POINT ${m.athletes[1].profile.short}`);
             this.hud.message(flags[0] ?? who, flags.length ? `${who} — ${sub}` : sub, rec.winner === 0 ? 'good' : 'bad', 2.2);
           }
-          if (this.settings.voice && sc.points[0] + sc.points[1] > 0) {
-            const s = sc.server;
-            setTimeout(() => sfx.call(`${sc.points[s]}, ${sc.points[1 - s]}`), 650);
+          if (sc.points[0] + sc.points[1] > 0) {
+            // server's score first; a service fault is called before the score
+            const sv = sc.server, fault = rec.reason === 'serveFault' || rec.reason === 'tossFault';
+            umpire.score(sc.points[sv], sc.points[1 - sv], 0.55, fault ? ['fault'] : []);
           }
         }
         if (this.timeoutPending) setTimeout(() => this.requestTimeout(), 900);
@@ -206,16 +213,17 @@ export class MatchSession {
         if (this.hud && !m.score.matchOver) {
           const p = m.athletes[e.winner].profile;
           this.hud.message(`GAME ${e.winner === 0 ? 'YOU' : p.short}`, `${e.games[0]}-${e.games[1]} in games · ${e.history.map(g => g.join('-')).join(', ')}`, e.winner === 0 ? 'good' : 'bad', 2.6);
-          if (this.settings.voice) setTimeout(() => sfx.call(`Game, ${p.name.split(' ').slice(-1)[0]}`), 300);
+          const g = e.history[e.history.length - 1];
+          umpire.say(['game', `${g[e.winner]}-${g[1 - e.winner]}`], 0.5);
         }
         break;
       }
-      case 'changeEnds': if (this.hud) this.hud.message('CHANGE OF ENDS', 'deciding game — 5 points reached', 'info', 2); break;
+      case 'changeEnds': if (!demo) umpire.also('ends'); if (this.hud) this.hud.message('CHANGE OF ENDS', 'deciding game — 5 points reached', 'info', 2); break;
       case 'match': {
         const won = e.winner === 0;
         if (this.hud) {
           this.hud.message(won ? 'VICTORY' : 'DEFEAT', `${m.score.history.map(g => g.join('-')).join('  ')}`, won ? 'good' : 'bad', 4);
-          if (this.settings.voice) setTimeout(() => sfx.call(`Game and match, ${m.athletes[e.winner].profile.name}`), 300);
+          umpire.say(['match'], 0.5);
           sfx.applause(won ? 1 : 0.5);
         }
         this.arena.cheer(1);

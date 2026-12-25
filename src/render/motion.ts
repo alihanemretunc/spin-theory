@@ -312,14 +312,14 @@ export class Motion {
     this.walk += ((!alive && speed > 0.25 ? 1 : 0) - this.walk) * (1 - Math.exp(-dt * 6));
     const K = this.key; K.set(k);
     const serving = m.server === a && m.phase !== 'rally';
-    const amp = this.calm * (serving ? 0.15 : 1);
+    const amp = this.calm * (a.still ? 0 : serving ? 0.15 : 1);
     K[C.drop] += amp * 0.012 * Math.sin(time * 11 + a.idx * 2);
     K[C.shift] += amp * 0.12 * Math.sin(time * 5.5 + a.idx * 2) + this.walk * 0.25 * Math.sin(time * 7);
     K[C.lean] += clamp(-this.D2F(a.vel) * 1.2, -4, 5) * 0.6;
     K[C.bend] += clamp((a.vel.x * this.R.x) * this.hand * 1.6, -6, 6);
     if (this.walk > 0.01) { const sw = Math.sin(time * 7) * 9 * this.walk; K[C.az] += sw; K[C.faz] += sw; K[C.chest] += sw * 0.3; }
     const oa = m.athletes[1 - a.idx], opp = oa.swing ?? oa.lastSwing;
-    if (opp && m.phase === 'rally' && opp.tContact !== this.hopKey && time > opp.tContact - 0.05 && time < opp.tContact + 0.1) { this.hopKey = opp.tContact; if (waiting) this.hopT = time; }
+    if (opp && m.phase === 'rally' && opp.tContact !== this.hopKey && time > opp.tContact - 0.05 && time < opp.tContact + 0.1) { this.hopKey = opp.tContact; if (waiting && !a.still) this.hopT = time; }
     const th = time - this.hopT, sq = (x: number) => { const q = Math.sin(Math.PI * clamp(x, 0, 1)); return q * q; };
     const hop = 0.032 * s * sq(th / 0.2);          // unweight ...
     K[C.drop] += 0.045 * sq((th - 0.14) / 0.3);    // ... land and load

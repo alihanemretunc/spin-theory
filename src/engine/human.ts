@@ -6,7 +6,8 @@
 //    stroke, the footwork of the last step and the exact timing are taken care of. With the mouse the pointer is the
 //    target, on the table or off it. Holding the key or button builds power: a tap is a controlled ball, a long hold
 //    a hard one, and holding too long costs control.
-//    The player never runs to a ball without a key press; on Easy he recovers to the ready position after his own shot.
+//    Without input the player does nothing at all: no step, no swing, no recovery. Pressing a hit key includes the
+//    last step into the ball.
 //  - pro: full manual control. Free movement, a stroke per key, exact aim, timing, racket angle.
 
 import { Athlete, Controller, MatchEngine, MatchEvent, contactQuality } from './match';
@@ -18,9 +19,8 @@ import { ReturnPlan, StrokeIntent, hitWindow, planReturn, chooseStroke, lastOwnS
 
 export type ReadMode = 'full' | 'read' | 'pro';
 export type ControlMode = 'easy' | 'normal' | 'pro';
-/** guide = floor marker at the best hitting position (it never moves the player). recover = after your own shot
- *  (and only then) the player steps back to the ready position unless you steer. */
-export interface Assists { mode: ControlMode; guide: boolean; timing: boolean; read: ReadMode; autoReturn: boolean; recover: boolean }
+/** guide = floor marker at the best hitting position (it never moves the player) */
+export interface Assists { mode: ControlMode; guide: boolean; timing: boolean; read: ReadMode }
 
 /** -1 left, 0 middle, 1 right (as the player sees the table) */
 export type Lane = -1 | 0 | 1;
@@ -48,13 +48,13 @@ export interface HumanInput {
 
 export const newHumanInput = (): HumanInput => ({
   moveX: 0, moveY: 0, sprint: false, aim: { x: 0, z: -1.0 }, queue: [], holding: false, tempo: 1, openDeg: 0,
-  serveSpin: 'back', serveLength: 'short', serveStyle: 'pendulum', assists: { mode: 'easy', guide: true, timing: true, read: 'full', autoReturn: true, recover: true },
+  serveSpin: 'back', serveLength: 'short', serveStyle: 'pendulum', assists: { mode: 'easy', guide: true, timing: true, read: 'full' },
 });
 
 /** How much each scheme helps. step = how far the last step into the ball may go (m). */
-const HELP: Record<'easy' | 'normal', { step: number; reach: number; floor: number; noise: number }> = {
-  easy: { step: 0.8, reach: 0.26, floor: 0.8, noise: 0.16 },
-  normal: { step: 0.6, reach: 0.18, floor: 0.65, noise: 0.34 },
+const HELP: Record<'easy' | 'normal', { step: number; reach: number; floor: number; noise: number; speed: number }> = {
+  easy: { step: 1.5, reach: 0.3, floor: 0.8, noise: 0.14, speed: 1.6 },
+  normal: { step: 0.95, reach: 0.18, floor: 0.65, noise: 0.34, speed: 1.2 },
 };
 
 /** Easy / Normal: the stroke that fits the ball, the spot you point at and how long you held the key. */
@@ -91,17 +91,21 @@ export class HumanController implements Controller {
   /** last quality evaluation for the HUD (0..1, or -1 if unreachable) */
   liveQuality = -1;
   cue: Cue = null;
+  /** the prompt leads back to the ready position (after your own shot) rather than to a ball */
+  cueHome = false;
   /** guided modes: the shot the player has called for the incoming ball */
   shot: Shot | null = null;
   private buffered: { cmd: Extract<HumanCmd, { kind: 'hit' }>; t: number } | null = null;
   private spot: ReturnPlan | null = null;      // best hitting position, wherever it is
   private near: ReturnPlan | null = null;      // what can be hit from here with one step
-  private safe: ReturnPlan | null = null;      // easy: what comes back without a key press
   private spotAt = -1;
   private into: { x: number; z: number } | null = null; // where the body goes while the racket swings
+  private home = false;                        // running back to the ready position on the player's key press
   private run = 0;                             // tapped direction: keep running to the spot (-1 / +1 world x)
   private planKey = -1;
   private readKey = -1;
+  /** training: the stroke and side being practised (the prompt and the footwork ring follow it) */
+  practise: { stroke?: StrokeType; wing?: Wing } | null = null;
   /** power of the last guided shot (for the HUD) */
   lastPower = 0;
   private swingNoise = 0.3;
@@ -119,6 +123,7 @@ export class HumanController implements Controller {
     const manual = Math.abs(mx) + Math.abs(mz) > 0.01;
     me.sprint = inp.sprint;
     me.serveStyle = inp.serveStyle;
+    me.still = true; // a person decides every movement, also the small ones
     me.move.x = mx; me.move.z = mz;
     if (manual) me.moveTarget = null;
     me.help = this.guided ? { ...HELP[inp.assists.mode as 'easy' | 'normal'], noise: me.swing ? this.swingNoise : HELP[inp.assists.mode as 'easy' | 'normal'].noise } : null;
@@ -170,7 +175,7 @@ export class HumanController implements Controller {
 
   // ------------------------------------------------------------------ guided play (easy / normal)
 
-  private clearBall() { this.shot = null; this.spot = null; this.near = null; this.safe = null; this.spotAt = -1; this.run = 0; }
+  private clearBall() { this.shot = null; this.spot = null; this.near = null; this.spotAt = -1; this.run = 0; }
 
   private intentFor(me: Athlete, soft: boolean): StrokeIntent {
     // a sensible coach's choice for every ball: topspin whenever it is on, push or flick over the table
@@ -199,22 +204,32 @@ export class HumanController implements Controller {
     if (!incoming) {
       const early = this.shot && (this.shot.held || m.time - this.shot.at < 1.2) ? this.shot : null;
       this.clearBall(); this.shot = early; this.cue = null; me.intent = null;
-      const r = me.readyPos(lastOwnStroke(m, me.idx));
-      if (!mx && !mz) me.moveTarget = inp.assists.recover && (!me.swing || m.time > me.swing.tContact + 0.12) ? { x: r.x, z: r.z } : me.swing && !me.swing.contactDone ? this.into : null;
-      me.guideSpot = inp.assists.guide ? { x: clamp(r.x, -1.4, 1.4), z: r.z, wing: null } : null;
+      const r = me.readyPos(lastOwnStroke(m, me.idx)), dx = clamp(r.x, -1.4, 1.4) - me.pos.x, dz = r.z - me.pos.z;
+      me.guideSpot = inp.assists.guide ? { x: me.pos.x + dx, z: r.z, wing: null } : null;
+      const swinging = !!me.swing && !me.swing.contactDone;
+      if (swinging) me.moveTarget = this.into;                      // finish the step of your own swing, then stand
+      else {
+        // a direction key toward the middle runs you back to the ready position and stops you there
+        if (mx) this.home = Math.sign(dx) === Math.sign(mx) || Math.abs(dx) < 0.1; else if (mz) this.home = Math.sign(dz) === Math.sign(mz);
+        me.moveTarget = null;
+        if (this.home) { me.move.x = 0; me.move.z = 0; me.moveTarget = { x: me.pos.x + dx, z: r.z }; me.sprint = true; if (Math.hypot(dx, dz) < 0.05) this.home = false; }
+        // show the way back
+        const sx = dx * me.side, sz = -dz * me.side;
+        if (!this.shot && Math.hypot(dx, dz) > 0.4) { this.cueHome = true; this.cue = Math.abs(sx) > 0.25 ? (sx > 0 ? 'right' : 'left') : sz > 0 ? 'in' : 'back'; }
+      }
       return;
     }
 
+    this.cueHome = false; this.home = false;
     const top = me.read ? me.read.actualTop : 0;
     if (!me.swing && (m.time - this.spotAt > 0.045 || this.spotAt < 0)) {
       this.spotAt = m.time;
       const sh = this.shot, it = this.intentFor(me, sh?.soft ?? false);
       const style = me.profile.style === 'chopper' ? 'chopper' : 'allround';
       // the stroke follows from the ball, the target and the power called for
-      const choose = sh?.stroke ?? (sh && !sh.soft ? (b: { p: V3; v: V3 }, w: Wing) => aimedStroke(b, top, sh.power, sh.aim, w, style) : undefined);
-      this.spot = planReturn(m, me, m.time, it, top, choose, { fullLead: true });
-      this.near = planReturn(m, me, m.time, it, top, choose, { maxMove: help.step, fullLead: true });
-      this.safe = inp.assists.autoReturn && !this.shot ? planReturn(m, me, m.time, this.intentFor(me, true), top, undefined, { maxMove: 0.1, fullLead: true }) : null;
+      const pr = this.practise, choose = sh?.stroke ?? pr?.stroke ?? (sh && !sh.soft ? (b: { p: V3; v: V3 }, w: Wing) => aimedStroke(b, top, sh.power, sh.aim, w, style) : undefined);
+      this.spot = planReturn(m, me, m.time, it, top, choose, { fullLead: true, wing: pr?.wing });
+      this.near = planReturn(m, me, m.time, it, top, choose, { maxMove: help.step, fullLead: true, wing: pr?.wing });
     }
     const spot = this.spot, near = this.near, reachable = !!near && near.quality > 0.3;
     me.guideSpot = inp.assists.guide && spot ? { ...spot.body, wing: spot.wing } : null;
@@ -247,15 +262,10 @@ export class HumanController implements Controller {
           return;
         }
       }
-    } else if (this.safe && this.safe.quality > 0.55 && m.time >= this.safe.swingAt - 1e-6) {
-      // easy only: standing in the right place without pressing anything still gives a soft, safe return
-      this.swingAt(m, me, this.safe, 0.25, this.laneTarget(m, me, 0, this.safe.stroke, 0.25, this.rng.range(-1, 1), this.rng.range(-1, 1)));
-      return;
     }
 
-    const show = plan ?? (reachable ? near : spot);
-    if (show) me.intent = { stroke: show.stroke, wing: show.wing, tContact: show.tContact, ball: show.ball, body: show.body };
-    else me.intent = null;
+    // the body prepares a stroke only once you have called one
+    me.intent = plan ? { stroke: plan.stroke, wing: plan.wing, tContact: plan.tContact, ball: plan.ball, body: plan.body } : null;
     this.liveQuality = near ? near.quality : -1;
 
     // ---- the prompt
@@ -302,7 +312,7 @@ export class HumanController implements Controller {
           me.read ? me.read.top : 0, this.armed?.stroke);
         me.guideSpot = plan && inp.assists.guide ? { ...plan.body, wing: plan.wing } : null;
         // the body turns toward the ball it expects; the swing itself is yours
-        me.intent = plan ? { stroke: plan.stroke, wing: plan.wing, tContact: plan.tContact, ball: plan.ball, body: plan.body } : null;
+        me.intent = plan && this.armed ? { stroke: plan.stroke, wing: plan.wing, tContact: plan.tContact, ball: plan.ball, body: plan.body } : null;
       }
     } else if (m.lastHitter === me.idx) {
       const r = me.readyPos(lastOwnStroke(m, me.idx));

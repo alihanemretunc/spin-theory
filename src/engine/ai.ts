@@ -148,7 +148,7 @@ export function chooseStroke(ball: { p: V3; v: V3 }, perceivedTop: number, wing:
  * given footwork limits, preferring the stroke's natural timing.
  */
 export function planReturn(m: MatchEngine, me: Athlete, reactAt: number, intent: StrokeIntent, perceivedTop: number,
-  forceStroke?: StrokeType | ((ball: { p: V3; v: V3 }, wing: Wing) => { stroke: StrokeType; power: number }), opts: { maxMove?: number; fullLead?: boolean } = {}): ReturnPlan | null {
+  forceStroke?: StrokeType | ((ball: { p: V3; v: V3 }, wing: Wing) => { stroke: StrokeType; power: number }), opts: { maxMove?: number; fullLead?: boolean; wing?: Wing } = {}): ReturnPlan | null {
   const win = hitWindow(m, me);
   if (!win || !m.path) return null;
   const vmax = me.maxSpeed(), acc = me.accel();
@@ -161,6 +161,7 @@ export function planReturn(m: MatchEngine, me: Athlete, reactAt: number, intent:
     const t = m.pathT0 + i * PHYS.dt;
     if (t - m.time < 0.06) continue;
     for (const wing of ['fh', 'bh'] as Wing[]) {
+      if (opts.wing && opts.wing !== wing) continue;
       const ch = typeof forceStroke === 'function' ? forceStroke(s, wing) : forceStroke ? { stroke: forceStroke, power: 0.5 } : chooseStroke(s, perceivedTop, wing, intent);
       if (t - m.time < STROKES[ch.stroke].lead * (opts.fullLead ? 1 : 0.6)) continue;
       let body = me.bodyFor(s.p, wing, ch.stroke);
@@ -216,6 +217,8 @@ export interface AIOptions {
   seed?: number;
   /** how hard this player hits, 1 = full power (Easy / Normal give a person more time on the ball) */
   pace?: number;
+  /** 0..1: how gently this player treats a beginner: safer placement and now and then an unforced error */
+  gentle?: number;
 }
 
 export class AIController implements Controller {
@@ -223,6 +226,7 @@ export class AIController implements Controller {
   brain: Brain;
   level: number;
   pace: number;
+  gentle: number;
   private plan: ReturnPlan | null = null;
   private planKey = -1;
   private reactAt = 0;
@@ -241,6 +245,7 @@ export class AIController implements Controller {
     this.brain = opts.brain ?? new Brain();
     this.level = opts.level ?? 1;
     this.pace = opts.pace ?? 1;
+    this.gentle = opts.gentle ?? 0;
   }
 
   private intent(m: MatchEngine, me: Athlete): StrokeIntent {
@@ -302,6 +307,10 @@ export class AIController implements Controller {
           if (m.time >= this.reactAt) { me.moveTarget = this.plan.body; me.sprint = true; }
           if (!me.swing && m.time >= this.plan.swingAt && m.time < this.plan.tContact) {
             const target = this.chooseTarget(m, me, this.plan.stroke);
+            if (this.gentle) {
+              target.x *= 1 - 0.4 * this.gentle;
+              if (this.rng.chance(0.13 * this.gentle)) target.z = Math.sign(target.z) * (TABLE.halfL + this.rng.range(0.08, 0.3)); // hit long
+            }
             m.startSwing(me, this.plan.stroke, this.plan.power * this.pace * (1 - 0.25 * m.score.pressure() * (1 - me.profile.attrs.mental / 100)), target, 0, this.plan.wing);
             this.plan = null;
           }

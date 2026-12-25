@@ -21,7 +21,6 @@ export class Sfx {
   private music: { stop: () => void } | null = null;
   volume = 0.8;
   musicVolume = 0.35;
-  voice = true;
   private noiseBuf: AudioBuffer | null = null;
   private clips: Partial<Record<ClipSet, AudioBuffer[]>> = {};
   private last: Partial<Record<ClipSet, number>> = {};
@@ -146,19 +145,6 @@ export class Sfx {
     if (kind === 'back') this.tone(440, 0.07, 0.06, 'square', 0, 0.7);
     if (kind === 'error') this.tone(160, 0.18, 0.1, 'sawtooth');
     if (kind === 'level') [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.16, 0.08, 'triangle', i * 0.09));
-  }
-
-  /** Umpire score call (speech synthesis, if available). */
-  call(text: string) {
-    if (!this.voice || typeof speechSynthesis === 'undefined') return;
-    try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.rate = 1.05; u.pitch = 0.9; u.volume = Math.min(1, this.volume + 0.1);
-      const v = speechSynthesis.getVoices().find(v => /en-GB|en_GB/.test(v.lang)) ?? speechSynthesis.getVoices().find(v => v.lang.startsWith('en'));
-      if (v) u.voice = v;
-      speechSynthesis.speak(u);
-    } catch { /* ignore */ }
   }
 
   /** Slow ambient pad for menus. */

@@ -38,10 +38,10 @@ Easy and Normal come down to two decisions per ball, and a prompt on the screen 
 | Serve | Click where the serve should land, short or long, or use ← ↑ →. Spin 1–6, technique V. |
 | Camera / timeout / pause | Tab / T / Esc |
 
-Hit any time after your opponent does; the game times the swing and picks the stroke that fits. Every point ends with a line that says what happened, and a rally is only ever decided by what the ball does (ITTF Laws 2.07–2.10).
+Nothing happens without you: the player only moves and swings when you press something. Hit any time after your opponent does; the game times the swing and picks the stroke that fits. Every point ends with a line that says what happened, and a rally is only ever decided by what the ball does (ITTF Laws 2.07–2.10).
 
 Difficulty levels:
-- **Easy** (default): slower ball (62%), softer opponents, a large margin for error, and a soft return if you are in place but press nothing.
+- **Easy** (default): slower ball (62%), softer opponents, opponents who miss now and then, and a large margin for error.
 - **Normal**: the same keys, a faster ball (72%) and less help.
 - **Pro**: everything by hand at real speed. WASD moves, the mouse aims, and each stroke has its key (left button loop, right button push, Space block, R drive, Q flick, F smash, E chop, C lob). You set the timing and the racket angle (mouse wheel).
 
@@ -53,12 +53,12 @@ Gamepads work too.
   - Your rival, Kai Varga, plays you with a Thompson-sampling bandit. It keeps Beta posteriors for which placements and serves beat *you*, and it keeps them between matches.
   - The **Rival Dossier** shows what Kai has learned about you so far.
 - **Before every match.** The head-to-head record with past results, and both players' blades and rubbers (inverted, short pimples, long pimples, anti-spin) with advice on how to play against them. The equipment stays visible under the scoreboard.
-- **Training Center.** Five drills, each with a data read-out:
-  - Falkenberg footwork
-  - Loop vs backspin
-  - Spin reading, with a confusion matrix and Cohen's κ
-  - Serve accuracy, with dispersion, bias and σ
-  - Counter-hitting
+- **Training Center.** A real table session, with a partner who keeps the rally going and slowly raises the pace:
+  - Basics: forehand and backhand drives, forehand and backhand topspin against block, push rally
+  - Footwork: 1 backhand – 1 forehand, 2-2, Falkenberg, pivot forehand, random topspin
+  - Attack: backspin then topspin, serve and third ball, forehand and backhand loop against heavy backspin, counter-pressure
+  - Serve and read: serve targets with a dispersion plot, spin reading with a confusion matrix
+- **Umpire.** A recorded American English voice calls the score after every point, server first. All matches are best of 5.
 - **Spin Lab.** Fire a ball with any speed, angle and spin, and compare the full flight with the no-spin and no-air flights. Shows the Magnus and drag forces in g, net clearance and the bounce kick.
 - **Academy.** Six sections:
   - Stroke and spin suitability heatmaps
@@ -76,6 +76,8 @@ Gamepads work too.
 - **Real ball sound.** Recorded racket hits and bounces, layered by how hard the ball is struck, coloured by rubber type and blade, and placed in an arena.
 - **Post-match analytics.** Win-probability timeline, serve and receive splits, rally-length distribution, landing heatmaps and spin-read error.
 
+Working on the code? Start with [docs/HANDOFF.md](docs/HANDOFF.md).
+
 ## Tests
 
 ```
@@ -85,6 +87,8 @@ npx vitest run
 The tests cover:
 - physics, stroke solving, rules and match flow; an independent umpire re-judges hundreds of rallies from the raw ball events and must agree with the game on every one
 - aiming: 1,452 targets on and around the table, and real clicks from the controller to the landing spot
+- the player does nothing without input, in every mode
+- every training exercise, played by a simulated player
 - career logic, and AI-vs-AI balance across playing styles and ratings
 - the player model and motion: the racket meets the ball, feet stay planted, no arm inside the body (measured on the real skinned surface), joints within human range
 - difficulty: simulated beginners with human reaction times play whole matches on Easy and Normal, and one completes the lesson
@@ -92,6 +96,8 @@ The tests cover:
 `npm run test` needs about half a minute. `npm run build` writes the desktop build to `dist/`.
 
 ## Sound credits
+
+The umpire's lines were recorded with the open-source [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) voice (Apache 2.0), see `tools/voice/record.mjs`.
 
 The ball sounds are cut from recordings on freesound.org, all released under Creative Commons 0:
 - [ping pong.wav](https://freesound.org/people/bruno.auzet/sounds/529788/) by bruno.auzet

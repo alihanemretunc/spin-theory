@@ -5,6 +5,7 @@ import { MatchSession, SessionConfig, SessionHooks } from './game/session';
 import { save, persist } from './game/state';
 import { STORY, npcProfile, FIELD } from './game/roster';
 import { sfx } from './audio/sfx';
+import { umpire } from './audio/umpire';
 import { Rng } from './engine/math';
 
 type FrameHook = (dt: number) => void;
@@ -24,7 +25,7 @@ class App {
     this.hudRoot = document.getElementById('hud-root')!;
     this.arena = new Arena(canvas, { shadows: save.settings.shadows, crowd: save.settings.crowd });
     window.addEventListener('resize', () => this.arena.resize());
-    sfx.volume = save.settings.volume; sfx.musicVolume = save.settings.music; sfx.voice = save.settings.voice;
+    sfx.volume = save.settings.volume; sfx.musicVolume = save.settings.music; this.setVoice();
     requestAnimationFrame(t => this.frame(t));
   }
 
@@ -55,7 +56,7 @@ class App {
     let b = rng.pick(pool);
     while (b.id === a.id) b = rng.pick(pool);
     const cfg: SessionConfig = {
-      me: npcProfile(a), opp: npcProfile(b), format: { bestOf: 7, pointsPerGame: 11 }, seed: this.demoSeed++ * 7919, aiLevel: 1, title: 'Exhibition', demo: true,
+      me: npcProfile(a), opp: npcProfile(b), format: { bestOf: 5, pointsPerGame: 11 }, seed: this.demoSeed++ * 7919, aiLevel: 1, title: 'Exhibition', demo: true,
     };
     this.session = new MatchSession(this.arena, cfg, save.settings, {
       onEnd: () => { this.session = null; this.startDemo(); },
@@ -72,13 +73,16 @@ class App {
   }
 
   endSession() {
+    umpire.quiet();
     if (this.session) { this.session.dispose(); this.session = null; }
   }
+
+  private setVoice() { umpire.on = save.settings.voice; umpire.volume = Math.min(1, save.settings.volume * 1.2); if (!umpire.on) umpire.quiet(); }
 
   applySettings() {
     const s = save.settings;
     this.arena.setShadows(s.shadows);
-    sfx.setVolume(s.volume); sfx.musicVolume = s.music; sfx.voice = s.voice;
+    sfx.setVolume(s.volume); sfx.musicVolume = s.music; this.setVoice();
     if (this.session) { this.session.view.opts.spinVision = s.spinVision; this.session.view.opts.showLanding = s.showLanding; this.session.inp.assists = { ...(this.session.cfg.assists ?? s.assists) }; }
     persist();
   }

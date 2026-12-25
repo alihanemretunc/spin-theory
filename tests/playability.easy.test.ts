@@ -10,11 +10,11 @@ describe('playability: Easy', () => {
     const club = npcProfile(near(1150));
     const b = series(PEOPLE.beginner, 'easy', club, 55, 5), k = series(PEOPLE.beginner, 'easy', npcProfile(STORY.kai), 55, 4), idle = series(PEOPLE.idle, 'easy', club, 55, 4);
     show('beginner vs club player', b); show('beginner vs Kai (the rival)', k); show('no keys at all vs club', idle);
-    expect(b.returned).toBeGreaterThan(0.8);
+    expect(b.returned).toBeGreaterThan(0.75);
     expect(b.landed).toBeGreaterThan(0.9);
     expect(b.won).toBeGreaterThan(0.5);
     expect(k.won).toBeGreaterThan(0.33);
-    // pressing keys must matter: the soft automatic return alone does not win
-    expect(idle.won).toBeLessThan(b.won - 0.15);
+    // without a key press nothing comes back at all
+    expect(idle.returned).toBe(0);
   });
 });

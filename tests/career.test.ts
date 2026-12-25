@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   seedOrder, eventAt, upcoming, newCareer, buildDraw, advanceRound, finishTournament, tournamentReward, playerMatch, playerPoints,
-  addXp, xpForLevel, spendPoint, simMatch, advanceWeek, rankingTable, playerRank, canEnter, TIERS, recordMatch, trainAttr, formatFor, attrRating, matchWinProb, ratingOf,
+  addXp, xpForLevel, spendPoint, simMatch, advanceWeek, rankingTable, playerRank, canEnter, TIERS, recordMatch, trainAttr, MATCH_FORMAT, attrRating, matchWinProb, ratingOf,
 } from '../src/game/career';
 import { Rng } from '../src/engine/math';
 import { FIELD, STORY, eloUpdate, eloExpected } from '../src/game/roster';
@@ -202,10 +202,7 @@ describe('simulation', () => {
     expect(Math.abs(strong / 400 - p)).toBeLessThan(0.07);
   });
   it('formats follow the match-length setting', () => {
-    expect(formatFor('masters', 2, 'full').bestOf).toBe(7);
-    expect(formatFor('club', 8, 'full').bestOf).toBe(3);
-    expect(formatFor('masters', 2, 'quick').bestOf).toBe(1);
-    expect(formatFor('star', 16, 'standard').bestOf).toBe(3);
+    expect(MATCH_FORMAT).toEqual({ bestOf: 5, pointsPerGame: 11 });
   });
   it('a whole season of simulated play never breaks', () => {
     const c = mk();

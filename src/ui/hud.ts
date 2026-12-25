@@ -240,16 +240,16 @@ export class Hud {
   private updateCue(s: HudState, guided: boolean) {
     const m = s.m, serving = guided && m.phase === 'serveWait' && m.score.server === 0;
     const cue = guided && s.hc ? s.hc.cue : null, c: Cue | 'serve' = serving ? 'serve' : cue === 'ready' ? null : cue; // once called, the power bar takes over
-    const id = `${c ?? ''}${s.pointer ? 'm' : ''}`;
+    const home = !!s.hc?.cueHome, id = `${c ?? ''}${s.pointer ? 'm' : ''}${home ? 'h' : ''}`;
     if (id === this.cueKey) return;
     this.cueKey = id;
     clear(this.cue);
-    this.cue.className = `cue ${c ? 'show ' + c : ''}`;
+    this.cue.className = `cue ${c ? 'show ' + c : ''} ${home ? 'home' : ''}`;
     const put = (keys: string[], text: string) => this.cue.append(...keys.map(k => h('kbd', null, k)), h('span', null, text));
-    if (c === 'left') put(['A'], '◄ go left');
-    else if (c === 'right') put(['D'], 'go right ►');
-    else if (c === 'in') put(['W'], '▲ step in');
-    else if (c === 'back') put(['S'], '▼ step back');
+    if (c === 'left') put(['A'], home ? '◄ back to the middle' : '◄ go left');
+    else if (c === 'right') put(['D'], home ? 'back to the middle ►' : 'go right ►');
+    else if (c === 'in') put(['W'], home ? '▲ back in position' : '▲ step in');
+    else if (c === 'back') put(['S'], home ? '▼ back in position' : '▼ step back');
     else if (c === 'hit') put(s.pointer ? ['Click'] : ['←', '↑', '→'], s.pointer ? 'where you want it' : 'hit!');
     else if (c === 'serve') put(s.pointer ? ['Click'] : ['←', '↑', '→'], s.pointer ? 'where to serve' : 'serve');
   }

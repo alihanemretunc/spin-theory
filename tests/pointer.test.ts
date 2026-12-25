@@ -9,7 +9,7 @@ import { spinFrom, TABLE, SURFACE_Y } from '../src/engine/physics';
 import { ASSIST_PRESETS } from '../src/game/state';
 
 function rig(mode: 'easy' | 'normal', firstServer: 0 | 1, seed = 5) {
-  const inp = newHumanInput(); inp.assists = { ...ASSIST_PRESETS[mode].assists, autoReturn: false }; inp.tempo = ASSIST_PRESETS[mode].tempo;
+  const inp = newHumanInput(); inp.assists = { ...ASSIST_PRESETS[mode].assists }; inp.tempo = ASSIST_PRESETS[mode].tempo;
   const hc = new HumanController(inp);
   const m = new MatchEngine(makeProfile({ id: 'you', name: 'You', nation: 'TUR', style: 'looper', level: 55, hand: 1 }), makeProfile({ id: 'c', name: 'C C', nation: 'SWE', style: 'allround', level: 50, hand: 1 }), hc, new FeederController(), { format: { bestOf: 1, pointsPerGame: 11 }, seed, practice: true, firstServer });
   return { inp, hc, m };

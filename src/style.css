@@ -464,3 +464,5 @@ table.confusion th { color: var(--dim); font-weight: 600; font-size: 12px; }
 .sb-gear { background: rgba(5, 8, 16, 0.72); padding: 6px 10px; font-size: 12px; color: #cbd5e1; margin-top: 2px; } .gear { display: flex; gap: 8px; padding: 2px 0; } .gear > i { width: 3px; background: var(--me); } .gear.opp > i { background: var(--opp); } .gear span { color: var(--dim); }
 @media (max-width: 900px) { .pre-top, .pre-grid { grid-template-columns: 1fr; } }
 .cue:not(.show) { transition: none; }
+.cue.home { color: #cbd5e1; font-size: 20px; }
+.drill-group { margin: 14px 0 8px; }

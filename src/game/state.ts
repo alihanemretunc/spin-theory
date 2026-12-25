@@ -8,7 +8,6 @@ import type { Tournament } from './career';
 import type { QuickMeeting } from './h2h';
 
 export type AssistPreset = 'easy' | 'normal' | 'pro' | 'custom';
-export type MatchLength = 'quick' | 'standard' | 'full';
 
 export interface Settings {
   tempo: number;               // 0.55 .. 1.0 game speed
@@ -22,22 +21,23 @@ export interface Settings {
   voice: boolean;
   shadows: boolean;
   crowd: number;
-  matchLength: MatchLength;
   showControls: boolean;
 }
 
 export const ASSIST_PRESETS: Record<Exclude<AssistPreset, 'custom'>, { assists: Assists; tempo: number; spinVision: boolean; showLanding: boolean; label: string; desc: string }> = {
-  easy: { assists: { mode: 'easy', guide: true, timing: true, read: 'full', autoReturn: true, recover: true }, tempo: 0.62, spinVision: true, showLanding: true, label: 'Easy', desc: 'Two decisions: A / D runs to the ball, ← ↑ → hits left, middle or right. Slower ball, big margin for error.' },
-  normal: { assists: { mode: 'normal', guide: true, timing: true, read: 'read', autoReturn: false, recover: true }, tempo: 0.72, spinVision: true, showLanding: true, label: 'Normal', desc: 'Same simple keys, faster ball, less help. You have to be in the right place.' },
-  pro: { assists: { mode: 'pro', guide: false, timing: false, read: 'pro', autoReturn: false, recover: false }, tempo: 1.0, spinVision: false, showLanding: false, label: 'Pro', desc: 'Everything by hand: free movement, eight strokes, exact mouse aim, timing and racket angle. Real speed.' },
+  easy: { assists: { mode: 'easy', guide: true, timing: true, read: 'full' }, tempo: 0.62, spinVision: true, showLanding: true, label: 'Easy', desc: 'Two decisions: A / D runs to the ball, ← ↑ → hits left, middle or right. Slower ball, big margin for error.' },
+  normal: { assists: { mode: 'normal', guide: true, timing: true, read: 'read' }, tempo: 0.72, spinVision: true, showLanding: true, label: 'Normal', desc: 'Same simple keys, faster ball, less help. You have to be in the right place.' },
+  pro: { assists: { mode: 'pro', guide: false, timing: false, read: 'pro' }, tempo: 1.0, spinVision: false, showLanding: false, label: 'Pro', desc: 'Everything by hand: free movement, eight strokes, exact mouse aim, timing and racket angle. Real speed.' },
 };
 
 /** Opponents hit a little softer on the guided settings, so there is time to think. */
-export const PACE: Record<ControlMode, number> = { easy: 0.45, normal: 0.75, pro: 1 };
+export const PACE: Record<ControlMode, number> = { easy: 0.35, normal: 0.65, pro: 1 };
+/** ... and make a beginner's mistakes from time to time. */
+export const GENTLE: Record<ControlMode, number> = { easy: 1, normal: 0.2, pro: 0 };
 
 export const defaultSettings = (): Settings => ({
   tempo: ASSIST_PRESETS.easy.tempo, preset: 'easy', assists: { ...ASSIST_PRESETS.easy.assists }, camera: 'behind', spinVision: true, showLanding: true,
-  volume: 0.8, music: 0.35, voice: true, shadows: true, crowd: 0.8, matchLength: 'standard', showControls: true,
+  volume: 0.8, music: 0.35, voice: true, shadows: true, crowd: 0.8, showControls: true,
 });
 
 export interface DrillRecord { best: number; history: { t: number; score: number }[] }
@@ -80,7 +80,8 @@ function loadSaveFrom(d: SaveData): SaveData {
     d.settings.preset = 'easy'; d.settings.assists = { ...e.assists }; d.settings.tempo = e.tempo; d.settings.spinVision = e.spinVision; d.settings.showLanding = e.showLanding;
   }
   // older saves had an auto-footwork assist; it no longer exists (players always move themselves)
-  delete (d.settings.assists as unknown as Record<string, unknown>).footwork;
+  // and helpers that moved or swung without input: gone for good
+  for (const k of ['footwork', 'autoReturn', 'recover']) delete (d.settings.assists as unknown as Record<string, unknown>)[k];
   d.drills ??= {};
   d.quickPlayed ??= 0;
   return d;

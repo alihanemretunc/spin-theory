@@ -4,7 +4,7 @@ import { h, btn, segmented, row, screens, clear, toast, fmtPct, bar } from '../d
 import { save, persist, Career } from '../../game/state';
 import {
   newCareer, eventAt, upcoming, TIERS, canEnter, buildDraw, playerMatch, advanceRound, finishTournament, tournamentReward, nameOf, ratingOf,
-  formatFor, simMatch, attrRating, recordMatch, addXp, matchXp, advanceWeek, playerRank, playerPoints, rankingTable, careerOpponent,
+  MATCH_FORMAT, simMatch, attrRating, recordMatch, addXp, matchXp, advanceWeek, playerRank, playerPoints, rankingTable, careerOpponent,
   spendPoint, attrCost, xpForLevel, matchWinProb, roundTitle, Tournament, CircuitEvent, POINTS_PER_LEVEL,
 } from '../../game/career';
 import { showPreMatch } from './prematch';
@@ -240,7 +240,7 @@ export function showTournament() {
   if (pm) {
     const opp = careerOpponent(c, pm.opp)!;
     const left = t.rounds[t.rounds.length - 1].length;
-    const f = formatFor(t.tier, left, save.settings.matchLength);
+    const f = MATCH_FORMAT;
     const wp = matchWinProb(attrRating(c.player), opp.rating, f);
     side = h('div', { class: 'card tour-side' },
       h('div', { class: 'ev-tier', style: `color:${info.color}` }, `${roundTitle(left).toUpperCase()} · BEST OF ${f.bestOf}`),
@@ -269,7 +269,7 @@ export function showTournament() {
 }
 
 function careerFormat(c: Career, t: Tournament) {
-  return formatFor(t.tier, t.rounds[t.rounds.length - 1].length, save.settings.matchLength);
+  return MATCH_FORMAT;
 }
 
 function playCareerMatch(oppId: string) {
@@ -299,7 +299,7 @@ function onCareerResult(oppId: string, r: SessionResult) {
   const xp = matchXp(t.tier, won, r.stats.won, r.stats.points);
   const levels = addXp(c, xp);
   const games = r.m.score.games[0] + r.m.score.games[1];
-  c.energy = Math.max(0, c.energy - (8 + games * 3));
+  c.energy = Math.max(0, c.energy - (8 + games * 2));
   const scoreText = `${r.m.score.games[0]}-${r.m.score.games[1]} (${r.m.score.history.map(g => g.join('-')).join(', ')})`;
   const st = r.stats;
   c.matchLog.unshift({ week: c.week, opp: oppId, oppName: nameOf(c, oppId), won, score: scoreText, event: t.name, pointsWon: st.won, pointsPlayed: st.points,
