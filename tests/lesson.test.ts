@@ -17,7 +17,7 @@ describe('Learn to Play', () => {
     const run = new TutorialRun(session);
     m.on(e => run.onEvent(e));
     let id = -1, seen = 0, pressed = false, t = 0, srv = 0; const stepAt: string[] = [];
-    let last = -1;
+    let last = -1, released = 9e9; inp.tempo = 0.6;
     while (!run.done && t < 420) {
       t += 1 / 60;
       if (run.step !== last) { last = run.step; stepAt.push(`${TUT_STEPS[last].id} ${t.toFixed(0)}s`); }
@@ -26,7 +26,8 @@ describe('Learn to Play', () => {
         if (id !== m.pointStart) { id = m.pointStart; seen = t; pressed = false; }
         if (t - seen > 0.5) {
           inp.moveX = hc.cue === 'left' ? -1 : hc.cue === 'right' ? 1 : 0;
-          if (hc.cue === 'hit' && !pressed) { pressed = true; inp.queue.push({ kind: 'hit', lane: ring as Lane, soft: run.cur.counts === 'soft' }); }
+          if (hc.cue === 'hit' && !pressed) { pressed = true; inp.queue.push({ kind: 'hit', lane: ring as Lane, soft: run.cur.counts === 'soft', stroke: run.cur.counts === 'special' ? 'smash' : undefined }); inp.holding = run.cur.counts === 'power'; released = t + 0.45; }
+          if (t > released) inp.holding = false;
         }
       }
       if (m.phase === 'serveWait' && m.score.server === 0) { srv += 1 / 60; if (srv > 1) { srv = 0; inp.queue.push({ kind: 'serve', lane: 1 }); } }

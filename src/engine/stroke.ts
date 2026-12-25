@@ -56,15 +56,27 @@ function setSim(p0: V3, v: V3, w: V3) {
   sim.w.x = w.x; sim.w.y = w.y; sim.w.z = w.z;
 }
 
-/** Flight of a rally shot: must land on targetSide. */
-function flyRally(p0: V3, v: V3, w: V3, targetSide: Side, minClear = -1): Land {
+/** How far beside and beyond the table a shot can be aimed (m from the centre). */
+export const AIM_LIMIT = { x: 2.0, z: 2.9 } as const;
+
+/** Is a spot (at table height) on the playing surface? */
+export const onTable = (x: number, z: number) => Math.abs(x) <= TABLE.halfW && Math.abs(z) <= TABLE.halfL;
+
+/** Flight of a rally shot: must land on targetSide. With `anywhere` the "landing" is where the ball comes down
+ *  through table height, on the table or beside / beyond it: that is how a shot is aimed off the table. */
+function flyRally(p0: V3, v: V3, w: V3, targetSide: Side, minClear = -1, anywhere = false): Land {
   setSim(p0, v, w);
   let netClear = NaN;
   const n = Math.ceil(2.8 / PHYS.dt);
   for (let i = 0; i < n; i++) {
-    const pz = sim.p.z;
+    const pz = sim.p.z, py = sim.p.y;
     const ev = stepBall(sim, PHYS.dt);
     if (!ev && ((pz > 0 && sim.p.z <= 0) || (pz < 0 && sim.p.z >= 0))) netClear = sim.p.y - NET.top;
+    if (!ev && anywhere && py >= SURFACE_Y && sim.p.y < SURFACE_Y) {
+      if (sim.p.z * targetSide <= 0) return { cls: -1, depth: 0, x: sim.p.x, netClear };
+      if (Number.isFinite(netClear) && Math.abs(sim.p.x) < NET.halfSpan && netClear < minClear) return { cls: -1, depth: 0, x: sim.p.x, netClear };
+      return { cls: 0, depth: Math.abs(sim.p.z), x: sim.p.x, netClear };
+    }
     if (!ev) continue;
     switch (ev.kind) {
       case 'table':
@@ -88,15 +100,16 @@ function flyRally(p0: V3, v: V3, w: V3, targetSide: Side, minClear = -1): Land {
 }
 
 /** Flight of a serve: first bounce on server side, second on receiver side. */
-function flyServe(p0: V3, v: V3, w: V3, serverSide: Side): Land {
+function flyServe(p0: V3, v: V3, w: V3, serverSide: Side, anywhere = false): Land {
   setSim(p0, v, w);
   let own = false;
   let netClear = NaN;
   const n = Math.ceil(2.8 / PHYS.dt);
   for (let i = 0; i < n; i++) {
-    const pz = sim.p.z;
+    const pz = sim.p.z, py = sim.p.y;
     const ev = stepBall(sim, PHYS.dt);
     if (!ev && ((pz > 0 && sim.p.z <= 0) || (pz < 0 && sim.p.z >= 0))) netClear = sim.p.y - NET.top;
+    if (!ev && anywhere && own && py >= SURFACE_Y && sim.p.y < SURFACE_Y) return sim.p.z * serverSide < 0 ? { cls: 0, depth: Math.abs(sim.p.z), x: sim.p.x, netClear } : { cls: -1, depth: 0, x: sim.p.x, netClear };
     if (!ev) continue;
     switch (ev.kind) {
       case 'table':
@@ -145,14 +158,17 @@ export function solveShot(
   mode: 'rally' | 'serve', hitterSide: Side, minClear = 0.02,
 ): Solution {
   const targetSide = (-hitterSide) as Side;
-  const tDepth = Math.abs(target.z);
-  const fly = mode === 'rally' ? (p: V3, v: V3, w: V3, sd: Side) => flyRally(p, v, w, sd, minClear) : flyServe;
+  const tDepth = Math.abs(target.z), off = !onTable(target.x, target.z);
+  const fly = mode === 'rally' ? (p: V3, v: V3, w: V3, sd: Side) => flyRally(p, v, w, sd, minClear, off) : flyServe;
   const flySide = mode === 'rally' ? targetSide : hitterSide;
   const speedFactors = mode === 'rally'
     ? [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42, 0.35, 0.28, 0.22, 0.17, 1.15, 1.3, 1.5, 1.75, 2.1, 2.5]
     : [1, 0.88, 0.76, 0.66, 0.56, 1.15, 1.3, 1.5];
   const LO = mode === 'serve' ? -1.25 : -0.55;
-  const HI = mode === 'serve' ? 0.45 : 1.05;
+  // a ball dropped just behind the net needs a high, soft arc that shaves the tape
+  const drop = mode === 'rally' && tDepth < 0.35;
+  if (drop) minClear = Math.min(minClear, 0.032); // the ball itself needs 2 cm
+  const HI = mode === 'serve' ? 0.45 : drop ? 1.38 : 1.05;
   const horiz = Math.hypot(target.x - p0.x, target.z - p0.z);
   let best: Solution | null = null;
   let skipSlower = false;
@@ -202,10 +218,12 @@ export function solveShot(
     return sawNonNeg ? 'long' : 'short';
   };
 
+  if (drop) for (const v of [5, 4.4, 3.9, 3.5, 3.1, 2.8, 2.5, 2.3]) speedFactors.push(v / speed);
+
   for (const f of speedFactors) {
     const s = speed * f;
     if (s < 2.2) continue;
-    if (skipSlower && f < 1) continue;
+    if (skipSlower && f < 1 && !drop) continue;
     let az = Math.atan2(target.x - p0.x, target.z - p0.z);
     let cur: { elev: number; land: Land; az: number } | null = null;
     let prev: { az: number; x: number } | null = null;
@@ -254,7 +272,7 @@ export function solveShot(
  * to the intended pace. Grid search, then bisection refine and secant correction for sidespin curve.
  */
 export function solveServe(p0: V3, target: { x: number; z: number }, prefSpeed: number, top: number, side: number, serverSide: Side): Solution {
-  const tDepth = Math.abs(target.z);
+  const tDepth = Math.abs(target.z), off = !onTable(target.x, target.z);
   const horiz = Math.hypot(target.x - p0.x, target.z - p0.z);
   const val = (L: Land) => (L.cls === -1 ? -1e9 : L.cls === 1 ? 1e9 : L.depth - tDepth);
   const E0 = -1.15, E1 = 0.4, NE = 52;
@@ -267,7 +285,7 @@ export function solveServe(p0: V3, target: { x: number; z: number }, prefSpeed: 
 
   const refineRow = (s: number, azz: number, a: number, b: number, n: number) => {
     const w = spinFrom(top, side, Math.sin(azz), Math.cos(azz));
-    const evalAt = (e: number) => flyServe(p0, velFrom(s, e, azz), w, serverSide);
+    const evalAt = (e: number) => flyServe(p0, velFrom(s, e, azz), w, serverSide, off);
     let best: { s: number; elev: number; land: Land; score: number } | null = null;
     let pe = a; let pv = val(evalAt(a));
     for (let k = 1; k <= n; k++) {
@@ -329,6 +347,8 @@ export function solveServe(p0: V3, target: { x: number; z: number }, prefSpeed: 
     const err = Math.hypot(chosen.land.depth - tDepth, chosen.land.x - target.x);
     return { v: velFrom(chosen.s, chosen.elev, chosen.az), speed: chosen.s, elev: chosen.elev, az: chosen.az, err, netClear: chosen.land.netClear, ok: err < 0.08 };
   }
+  // aimed off the table with a short, spinny serve that cannot get there: play it faster and flatter
+  if (off && prefSpeed < 9) return solveServe(p0, target, prefSpeed * 1.5, top * 0.5, side * 0.5, serverSide);
   // Fallback: legal but easy serve, straight and medium pace (bounces own half then lands mid-table).
   return solveShot(p0, { x: 0, z: -serverSide * 0.9 }, 5, top * 0.5, side * 0.5, 'serve', serverSide);
 }
@@ -424,8 +444,10 @@ export function executeShot(h: HitterInfo, ball: BallState, inp: ShotInput, rng:
   if (inp.stroke === 'flick' && inp.wing === 'bh') side += 120 * h.hand * rub.spin; // "banana" flick
 
   // --- solve the ideal flight ---
-  const tgt = { x: clamp(inp.target.x, -TABLE.halfW + 0.02, TABLE.halfW - 0.02), z: inp.target.z };
-  const sol = solveShot(ball.p, tgt, speed, top, side, 'rally', h.side, def.clear);
+  const tgt = { x: clamp(inp.target.x, -AIM_LIMIT.x, AIM_LIMIT.x), z: inp.target.z }, off = !onTable(tgt.x, tgt.z);
+  // the harder the shot, the flatter and lower it passes the net
+  const clear = def.attack ? def.clear - Math.max(0, def.clear - 0.045) * clamp((pw - 0.3) / 0.25, 0, 1) : def.clear;
+  const sol = solveShot(ball.p, tgt, speed, top, side, 'rally', h.side, clear);
 
   // --- errors ---
   const skill = strokeSkill(a, inp.stroke, inp.wing);
@@ -450,7 +472,7 @@ export function executeShot(h: HitterInfo, ball: BallState, inp: ShotInput, rng:
   // convert metric scatter to launch-angle scatter using the trajectory's own sensitivity
   const w0 = spinFrom(top, side, Math.sin(sol.az), Math.cos(sol.az));
   const dE = 0.008;
-  const L2 = flyRally(ball.p, velFrom(sol.speed, sol.elev + dE, sol.az), w0, (-h.side) as Side);
+  const L2 = flyRally(ball.p, velFrom(sol.speed, sol.elev + dE, sol.az), w0, (-h.side) as Side, -1, off);
   const depth0 = Math.abs(tgt.z);
   let dDepth = L2.cls === 0 ? (L2.depth - depth0) / dE : L2.cls === 1 ? 25 : 8;
   dDepth = clamp(Math.abs(dDepth), 5, 60);
@@ -493,14 +515,14 @@ export function serveSpinFor(h: HitterInfo, choice: ServeChoice): { top: number;
 export function executeServe(h: HitterInfo, contact: V3, choice: ServeChoice, quality: number, pressure: number, rng: Rng): ServeOutcome {
   const { top, side } = serveSpinFor(h, choice);
   const speed = SERVE_SPEED[choice.length] * (0.9 + 0.1 * h.fh.speed) * (choice.length === 'long' ? 0.92 + 0.12 * h.attrs.power / 100 : 1);
-  const tgt = { x: clamp(choice.target.x, -TABLE.halfW + 0.05, TABLE.halfW - 0.05), z: choice.target.z };
+  const tgt = { x: clamp(choice.target.x, -AIM_LIMIT.x, AIM_LIMIT.x), z: choice.target.z };
   const sol = solveServe(contact, tgt, speed, top, side, h.side);
   const sigma = STROKES.serve.noise * skillFactor(h.attrs.serve) * (1 + 1.2 * (1 - clamp(quality, 0, 1)))
-    * (1 + clamp(pressure, 0, 1) * (0.45 - 0.4 * h.attrs.mental / 100));
+    * (1 + clamp(pressure, 0, 1) * (0.45 - 0.4 * h.attrs.mental / 100)) * (choice.steady ?? 1);
   // metric scatter -> angle via the serve's own depth sensitivity
   const w0 = spinFrom(top, side, Math.sin(sol.az), Math.cos(sol.az));
   const dE = 0.006;
-  const L2 = flyServe(contact, velFrom(sol.speed, sol.elev + dE, sol.az), w0, h.side);
+  const L2 = flyServe(contact, velFrom(sol.speed, sol.elev + dE, sol.az), w0, h.side, !onTable(tgt.x, tgt.z));
   let dDepth = L2.cls === 0 ? (L2.depth - Math.abs(tgt.z)) / dE : 10;
   dDepth = clamp(Math.abs(dDepth), 5, 60);
   const horiz = Math.hypot(tgt.x - contact.x, tgt.z - contact.z);

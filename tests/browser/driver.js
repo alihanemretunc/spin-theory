@@ -34,6 +34,7 @@ window.__drive = async (ms, opts = {}) => {
       const tag = 'scene: ' + t + ' W' + c.week;
       if (t && !window.__log.includes(tag)) window.__log.push(tag);
       scr.click();
+    } else if (scr.querySelector('.prematch')) { btnBy('Start match').click();
     } else if (scr.querySelector('.hub')) {
       if (opts.stopAtHub) return 'hub';
       if (opts.untilWeek && c.week >= opts.untilWeek) return 'week reached';

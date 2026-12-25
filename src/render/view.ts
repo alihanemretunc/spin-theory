@@ -6,6 +6,7 @@ import { CharacterView } from './character';
 import { MatchEngine, MatchEvent } from '../engine/match';
 import { TABLE, SURFACE_Y, spinComponents } from '../engine/physics';
 import { clamp } from '../engine/math';
+import { AIM_LIMIT, onTable } from '../engine/stroke';
 
 export type CameraMode = 'behind' | 'broadcast' | 'high' | 'orbit';
 
@@ -37,7 +38,6 @@ export class MatchView {
   private shake = 0;
   aim = new THREE.Vector3(0, TABLE.H, -1);
   private ray = new THREE.Raycaster();
-  private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -TABLE.H);
 
   constructor(public arena: Arena, public m: MatchEngine, public opts: ViewOptions) {
     this.chars = [new CharacterView(m.athletes[0].profile), new CharacterView(m.athletes[1].profile)];
@@ -110,16 +110,21 @@ export class MatchView {
     }
   }
 
-  /** Update the aim from normalized device coordinates; returns world aim on the far half. */
+  /** World point under the pointer at table height: anywhere on the far half, beside it or beyond it. */
   setAimFromNdc(nx: number, ny: number): { x: number; z: number } {
     this.ray.setFromCamera(new THREE.Vector2(nx, ny), this.arena.camera);
-    const hit = new THREE.Vector3();
-    if (this.ray.ray.intersectPlane(this.plane, hit)) {
-      const opp = this.m.athletes[1];
-      const z = clamp(hit.z * opp.side, 0.12, TABLE.halfL - 0.02) * opp.side;
-      this.aim.set(clamp(hit.x, -TABLE.halfW + 0.02, TABLE.halfW - 0.02), TABLE.H, z);
-    }
+    const side = this.m.athletes[1].side, d = this.ray.ray.direction, o = this.ray.ray.origin;
+    // above the horizon there is no point on the plane: take the far limit along the same line of sight
+    let t = d.y < -1e-3 ? (TABLE.H - o.y) / d.y : 1e9;
+    if ((o.z + d.z * t) * side > AIM_LIMIT.z) t = (AIM_LIMIT.z * side - o.z) / d.z;
+    this.aim.set(clamp(o.x + d.x * t, -AIM_LIMIT.x, AIM_LIMIT.x), TABLE.H, clamp((o.z + d.z * t) * side, 0.1, AIM_LIMIT.z) * side);
     return { x: this.aim.x, z: this.aim.z };
+  }
+  /** Pointer target: cyan on the table, red off it, green once the shot is locked in. */
+  setTarget(p: { x: number; z: number }, locked: boolean) {
+    this.aim.set(p.x, TABLE.H, p.z);
+    const col = !onTable(p.x, p.z) ? '#f43f5e' : locked ? '#4ade80' : '#22d3ee';
+    for (const c of this.reticle.children) ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(col);
   }
 
   setAimWorld(a: { x: number; z: number }) { this.aim.set(a.x, TABLE.H, a.z); }

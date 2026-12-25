@@ -86,6 +86,8 @@ export function npcProfile(def: NPCDef, rating = def.rating): AthleteProfile {
     id: def.id, name: def.name, nation: def.nation, style: def.style, hand: def.hand, level, rating,
     seed: hash(def.id), looks: def.looks, bio: def.bio,
   });
+  // blockers are the tinkerers of the circuit: short pimples, long pimples or anti-spin on the backhand
+  if (def.style === 'blocker') p.bh = rubber((['r-short', 'r-long', 'r-anti'] as const)[hash(def.id) % 3]);
   // equipment grows with the player: club players use control gear, pros fast carbon set-ups
   if (level < 60) {
     const pips = (r: Rubber) => r.type !== 'inverted';

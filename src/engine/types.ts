@@ -25,6 +25,8 @@ export interface Rubber {
 
 export interface Blade { id: string; name: string; speed: number; control: number; price: number; blurb: string }
 
+export const RUBBER_TYPE_LABEL: Record<RubberType, string> = { inverted: 'Inverted (normal)', shortPips: 'Short pimples', longPips: 'Long pimples', anti: 'Anti-spin' };
+
 export const ATTR_KEYS = ['forehand', 'backhand', 'serve', 'receive', 'footwork', 'spin', 'power', 'control', 'stamina', 'mental'] as const;
 export type AttrKey = typeof ATTR_KEYS[number];
 export type Attributes = Record<AttrKey, number>;
@@ -57,7 +59,7 @@ export interface AthleteProfile {
   perks?: string[];
 }
 
-export interface ServeChoice { spin: ServeSpin; length: ServeLength; target: { x: number; z: number }; style?: ServeStyle }
+export interface ServeChoice { spin: ServeSpin; length: ServeLength; target: { x: number; z: number }; style?: ServeStyle; /** scales the scatter (control assist) */ steady?: number }
 
 export const SERVE_SPIN_LABEL: Record<ServeSpin, string> = {
   back: 'Backspin', top: 'Topspin', side: 'Sidespin', sideBack: 'Side-backspin', sideTop: 'Side-topspin', noSpin: 'No-spin (float)',

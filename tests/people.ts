@@ -20,12 +20,15 @@ export function playAs(who: Person, mode: ControlMode, me: AthleteProfile, opp: 
   const pr = ASSIST_PRESETS[mode], inp = newHumanInput(); inp.assists = { ...pr.assists };
   const hc = new HumanController(inp), rng = new Rng(seed * 91 + 5);
   const m = new MatchEngine(me, opp, hc, new AIController({ seed: seed * 7 + 2, level: aiLevel, pace: PACE[mode] }), { format: { bestOf: 1, pointsPerGame: 11 }, seed });
+  inp.tempo = pr.tempo;
+  let release = 9e9;
   let ballNo = -1, tMove = 9e9, tHit = 9e9, dir = 0, balls = 0, back = 0, onTable = 0, frames = 0, serveAt = 0;
   m.on(e => { if (e.type === 'hit' && e.who === 0 && e.shot.stroke !== 'serve') back++; if (e.type === 'bounce' && e.side === -1 && m.lastHitter === 0 && !m.isServeFlight && m.bouncesSinceHit <= 1) onTable++; });
   const real = 1 / 60;
   while (m.phase !== 'matchOver' && frames < 60 * 60 * 12) {
     frames++;
     const t = frames * real;
+    if (t >= release) { inp.holding = false; release = 9e9; }
     if (m.phase === 'serveWait' && m.server === m.athletes[0]) { if (!serveAt) serveAt = t + 0.6; if (t > serveAt) { inp.queue.push({ kind: 'serve', lane: (rng.int(0, 2) - 1) as Lane }); serveAt = 0; } }
     if (m.phase === 'rally' && m.lastHitter === 1) {
       if (ballNo !== m.curShots.length + m.points.length * 100) {
@@ -40,7 +43,7 @@ export function playAs(who: Person, mode: ControlMode, me: AthleteProfile, opp: 
         if (!dir) dir = 0.001;
       }
       inp.moveX = Math.abs(dir) === 1 ? dir : 0;
-      if (t >= tHit) { inp.queue.push({ kind: 'hit', lane: (rng.int(0, 2) - 1) as Lane }); tHit = 9e9; }
+      if (t >= tHit) { inp.queue.push({ kind: 'hit', lane: (rng.int(0, 2) - 1) as Lane }); tHit = 9e9; inp.holding = true; release = t + rng.range(0.05, 0.75); }
     } else { inp.moveX = 0; }
     m.update(real * pr.tempo);
   }

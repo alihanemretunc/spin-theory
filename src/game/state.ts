@@ -5,6 +5,7 @@ import { CameraMode } from '../render/view';
 import { AthleteProfile } from '../engine/types';
 import { BrainData } from '../engine/ai';
 import type { Tournament } from './career';
+import type { QuickMeeting } from './h2h';
 
 export type AssistPreset = 'easy' | 'normal' | 'pro' | 'custom';
 export type MatchLength = 'quick' | 'standard' | 'full';
@@ -66,7 +67,7 @@ export interface MatchLogEntry {
   pointsWon: number; pointsPlayed: number; servePct: number; recvPct: number; winners: number; errors: number; avgRally: number; readErr: number;
 }
 
-export interface SaveData { version: number; settings: Settings; career: Career | null; drills: Record<string, DrillRecord>; quickPlayed: number; savedAt?: number; tutorialDone?: boolean }
+export interface SaveData { version: number; settings: Settings; career: Career | null; drills: Record<string, DrillRecord>; quickPlayed: number; savedAt?: number; tutorialDone?: boolean; quickLog?: QuickMeeting[] }
 
 const KEY = 'spin-theory-save-v1';
 

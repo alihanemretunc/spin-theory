@@ -148,7 +148,7 @@ export function chooseStroke(ball: { p: V3; v: V3 }, perceivedTop: number, wing:
  * given footwork limits, preferring the stroke's natural timing.
  */
 export function planReturn(m: MatchEngine, me: Athlete, reactAt: number, intent: StrokeIntent, perceivedTop: number,
-  forceStroke?: StrokeType, opts: { maxMove?: number; fullLead?: boolean } = {}): ReturnPlan | null {
+  forceStroke?: StrokeType | ((ball: { p: V3; v: V3 }, wing: Wing) => { stroke: StrokeType; power: number }), opts: { maxMove?: number; fullLead?: boolean } = {}): ReturnPlan | null {
   const win = hitWindow(m, me);
   if (!win || !m.path) return null;
   const vmax = me.maxSpeed(), acc = me.accel();
@@ -161,7 +161,7 @@ export function planReturn(m: MatchEngine, me: Athlete, reactAt: number, intent:
     const t = m.pathT0 + i * PHYS.dt;
     if (t - m.time < 0.06) continue;
     for (const wing of ['fh', 'bh'] as Wing[]) {
-      const ch = forceStroke ? { stroke: forceStroke, power: 0.5 } : chooseStroke(s, perceivedTop, wing, intent);
+      const ch = typeof forceStroke === 'function' ? forceStroke(s, wing) : forceStroke ? { stroke: forceStroke, power: 0.5 } : chooseStroke(s, perceivedTop, wing, intent);
       if (t - m.time < STROKES[ch.stroke].lead * (opts.fullLead ? 1 : 0.6)) continue;
       let body = me.bodyFor(s.p, wing, ch.stroke);
       if (body.z * me.side < minZ) body = { x: body.x, z: me.side * minZ };
@@ -375,7 +375,8 @@ export class AIController implements Controller {
     const long = zone.endsWith('Long');
     let depth = long ? TABLE.halfL - margin - 0.05 : 0.38 + this.rng.range(-0.05, 0.08);
     if (stroke === 'flick') depth = long ? TABLE.halfL - margin - 0.15 : 0.75;
-    x += this.rng.range(-0.06, 0.06);
+    x += this.rng.range(-0.06, 0.06) - (zone.startsWith('mid') ? 0 : Math.sign(x) * Math.max(0, this.rng.range(-0.12, 0.2)));
+    if (long) depth -= Math.max(0, this.rng.range(-0.15, 0.28));
     return { x: clamp(x, -lim, lim), z: opp.side * depth };
   }
 

@@ -1,4 +1,4 @@
-import { Blade, Rubber } from './types';
+import { Blade, Rubber, RubberType } from './types';
 
 // Fictional equipment, modelled on the real families of rubbers and blades.
 export const RUBBERS: Rubber[] = [
@@ -28,3 +28,11 @@ export const BLADES: Blade[] = [
 
 export const rubber = (id: string): Rubber => RUBBERS.find(r => r.id === id) ?? RUBBERS[0];
 export const blade = (id: string): Blade => BLADES.find(b => b.id === id) ?? BLADES[0];
+
+/** What to expect from a rubber on the other side of the net. */
+export const RUBBER_ADVICE: Record<RubberType, string> = {
+  inverted: 'Normal rubber: the spin you see in the stroke is the spin you get. Close the racket against topspin, lift backspin.',
+  shortPips: 'Flat, fast balls with little spin that sink early. Your topspin dips less on return, so lift a little more and expect pace.',
+  longPips: 'Sends your own spin back reversed: your topspin returns as backspin, your backspin as light topspin. Vary, or play a no-spin ball.',
+  anti: 'Kills spin and pace: the ball comes back slow, short and nearly dead. Be patient, lift it and pick the moment to attack.',
+};

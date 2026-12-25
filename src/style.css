@@ -435,3 +435,32 @@ table.confusion th { color: var(--dim); font-weight: 600; font-size: 12px; }
 .cue.hit { color: var(--good); } .cue.serve { color: #e2e8f0; }
 .cue.ready { color: var(--good); font-size: 20px; padding: 4px 14px; }
 .hud.guided .angle, .hud.guided .timing { display: none; }
+
+/* ---- shot power ---- */
+.power { position: absolute; left: 50%; bottom: 26px; width: 380px; transform: translateX(-50%); padding: 8px 14px 6px; background: rgba(5, 8, 16, 0.82); opacity: 0; transition: opacity 0.12s; --pw: #22d3ee; }
+.power.show { opacity: 1; }
+.power.strong { --pw: var(--good); } .power.risk { --pw: var(--bad); }
+.pw-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; margin-bottom: 5px; } .pw-head span:last-child { color: var(--pw); letter-spacing: 0; }
+.pw-bar { position: relative; height: 16px; background: linear-gradient(90deg, rgba(34, 211, 238, 0.16) 0 45%, rgba(74, 222, 128, 0.18) 45% 86%, rgba(248, 113, 113, 0.3) 86%); }
+.pw-bar i { position: absolute; top: -2px; bottom: -2px; width: 2px; background: rgba(255, 255, 255, 0.6); }
+.pw-fill { height: 100%; width: 0; background: var(--pw); }
+.pw-zones { display: flex; font-size: 11px; color: #94a3b8; margin-top: 3px; } .pw-zones span { text-align: center; }
+.pw-ring { position: absolute; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; opacity: 0; pointer-events: none; --pw: #22d3ee; --p: 0deg;
+  background: conic-gradient(var(--pw) var(--p), rgba(255, 255, 255, 0.18) 0); -webkit-mask: radial-gradient(circle, transparent 21px, #000 22px); mask: radial-gradient(circle, transparent 21px, #000 22px); }
+.pw-ring.show { opacity: 1; } .pw-ring.strong { --pw: #4ade80; } .pw-ring.risk, .pw-ring.out { --pw: #f87171; }
+.pw-ring span { display: none; }
+.pw-ring.out { -webkit-mask: none; mask: none; background: none; } .pw-ring.out span { display: block; margin-top: 44px; text-align: center; font-weight: 800; font-size: 16px; color: #f87171; text-shadow: 0 1px 4px #000; }
+
+/* ---- pre-match and equipment ---- */
+.pre-top { display: grid; grid-template-columns: 1fr 260px 1fr; gap: 20px; align-items: center; margin-bottom: 18px; }
+.pre-player { padding: 14px 18px; background: rgba(255, 255, 255, 0.03); border-top: 3px solid var(--me); } .pre-player.opp { border-top-color: var(--opp); text-align: right; }
+.pre-player .flag { width: 44px; height: 29px; display: inline-block; } .pre-name { font-size: 30px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; line-height: 1.15; }
+.pre-h2h { text-align: center; } .pre-score { font-size: 58px; font-weight: 800; line-height: 1.1; } .pre-score span { color: var(--dim); margin: 0 14px; } .pre-score .me { color: var(--me); } .pre-score .opp { color: var(--opp); }
+.pre-bar { height: 6px; background: var(--opp); margin: 6px 0; } .pre-bar i { display: block; height: 100%; background: var(--me); }
+.pre-grid { display: grid; grid-template-columns: minmax(260px, 2fr) 3fr; gap: 16px; }
+.pre-list { width: 100%; border-collapse: collapse; } .pre-list td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; } .pre-list td:first-child { width: 26px; font-weight: 800; } .pre-list .win { color: var(--good); } .pre-list .loss { color: var(--bad); }
+.equip-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; } .equip-table td { width: 40%; padding: 8px 10px; font-weight: 600; vertical-align: top; } .equip-table td:last-child { text-align: right; } .equip-table th { color: var(--dim); font-size: 12px; font-weight: 600; text-align: center; padding: 8px 4px; } .equip-table tr { border-bottom: 1px solid var(--line); } .equip-table .note { font-weight: 400; }
+.rub-type { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 8px; margin-top: 3px; background: rgba(148, 163, 184, 0.2); } .rub-type.shortPips { background: rgba(251, 191, 36, 0.25); color: #fcd34d; } .rub-type.longPips { background: rgba(244, 63, 94, 0.25); color: #fda4af; } .rub-type.anti { background: rgba(167, 139, 250, 0.28); color: #c4b5fd; }
+.sb-gear { background: rgba(5, 8, 16, 0.72); padding: 6px 10px; font-size: 12px; color: #cbd5e1; margin-top: 2px; } .gear { display: flex; gap: 8px; padding: 2px 0; } .gear > i { width: 3px; background: var(--me); } .gear.opp > i { background: var(--opp); } .gear span { color: var(--dim); }
+@media (max-width: 900px) { .pre-top, .pre-grid { grid-template-columns: 1fr; } }
+.cue:not(.show) { transition: none; }

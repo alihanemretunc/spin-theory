@@ -7,6 +7,7 @@ import {
   formatFor, simMatch, attrRating, recordMatch, addXp, matchXp, advanceWeek, playerRank, playerPoints, rankingTable, careerOpponent,
   spendPoint, attrCost, xpForLevel, matchWinProb, roundTitle, Tournament, CircuitEvent, POINTS_PER_LEVEL,
 } from '../../game/career';
+import { showPreMatch } from './prematch';
 import { Scene, SPEAKERS, preMatchScene, postMatchScenes, hubScenes, SCENES } from '../../game/story';
 import { ATTR_KEYS, ATTR_LABEL, STYLE_INFO, StyleId, Hand, AttrKey } from '../../engine/types';
 import { RUBBERS, BLADES, rubber, blade } from '../../engine/equipment';
@@ -281,10 +282,11 @@ function playCareerMatch(oppId: string) {
     const brain = oppId === 'kai' ? new Brain(c.rivalBrain) : new Brain();
     const f = careerFormat(c, t);
     const left = t.rounds[t.rounds.length - 1].length;
-    const session = runMatch({ me: c.player, opp, format: f, seed: (Date.now() & 0xffffff) | 1, aiLevel: c.difficulty * (oppId === 'zhao' ? 1.08 : 1), brain, title: `${t.name} · ${roundTitle(left)}` },
-      r => onCareerResult(oppId, r),
-      () => { app.endSession(); onCareerForfeit(oppId); });
-    session.m.athletes[0].stamina = 0.55 + 0.45 * (c.energy / 100);
+    const cfg = { me: c.player, opp, format: f, seed: (Date.now() & 0xffffff) | 1, aiLevel: c.difficulty * (oppId === 'zhao' ? 1.08 : 1), brain, title: `${t.name} · ${roundTitle(left)}` };
+    showPreMatch(cfg, () => {
+      const session = runMatch(cfg, r => onCareerResult(oppId, r), () => { app.endSession(); onCareerForfeit(oppId); });
+      session.m.athletes[0].stamina = 0.55 + 0.45 * (c.energy / 100);
+    }, () => showTournament());
   };
   if (scene) playScenes([scene], go); else go();
 }

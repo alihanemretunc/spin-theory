@@ -31,17 +31,19 @@ Easy and Normal come down to two decisions per ball, and a prompt on the screen 
 | Decision | Key |
 |---|---|
 | Run to the ball | A / D. You run to the right spot and stop there. (W / S step in and back.) |
-| Hit | ← ↑ → sends the ball left, middle or right. Or click a side of the table. |
-| Play it safe | ↓ (or right click) for a soft return |
-| Serve | ← ↑ → or click. Optional: spin 1–6, length Z / X, technique V. |
+| Hit | Click exactly where the ball should land. Point off the table and it goes out. Or use ← ↑ → for left, middle and right. |
+| Power | Hold the button or key. The bar and the ring around the pointer show it: a tap is a controlled ball, a long hold a hard one, and in the red zone the shot goes wild. |
+| Play it safe | ↓ or right click for a soft return |
+| Special shots | F smash, R drive, Q flick, E chop, C lob |
+| Serve | Click where the serve should land, short or long, or use ← ↑ →. Spin 1–6, technique V. |
 | Camera / timeout / pause | Tab / T / Esc |
 
-Press any time after your opponent hits; the game chooses the stroke and times the swing. The earlier you press, the harder you hit.
+Hit any time after your opponent does; the game times the swing and picks the stroke that fits. Every point ends with a line that says what happened, and a rally is only ever decided by what the ball does (ITTF Laws 2.07–2.10).
 
 Difficulty levels:
 - **Easy** (default): slower ball (62%), softer opponents, a large margin for error, and a soft return if you are in place but press nothing.
 - **Normal**: the same keys, a faster ball (72%) and less help.
-- **Pro**: everything by hand at real speed. WASD moves, the mouse aims exactly, and each stroke has its key (left button loop, right button push, Space block, R drive, Q flick, F smash, E chop, C lob). You set the timing and the racket angle (mouse wheel).
+- **Pro**: everything by hand at real speed. WASD moves, the mouse aims, and each stroke has its key (left button loop, right button push, Space block, R drive, Q flick, F smash, E chop, C lob). You set the timing and the racket angle (mouse wheel).
 
 Gamepads work too.
 
@@ -50,6 +52,7 @@ Gamepads work too.
 - **Career.** Create a player and climb the world ranking across Club, Regional, Contender, Star, Champions and Masters events, up to the World Circuit Finals.
   - Your rival, Kai Varga, plays you with a Thompson-sampling bandit. It keeps Beta posteriors for which placements and serves beat *you*, and it keeps them between matches.
   - The **Rival Dossier** shows what Kai has learned about you so far.
+- **Before every match.** The head-to-head record with past results, and both players' blades and rubbers (inverted, short pimples, long pimples, anti-spin) with advice on how to play against them. The equipment stays visible under the scoreboard.
 - **Training Center.** Five drills, each with a data read-out:
   - Falkenberg footwork
   - Loop vs backspin
@@ -66,6 +69,7 @@ Gamepads work too.
   - Legends
 - **Players that move like players.** Each player is a skinned human model in a club shirt and below-the-knee shorts, animated by a procedural technique system instead of canned clips:
   - The topspins are modelled frame by frame on Ma Long's training footage: the long relaxed arm that drops past the back knee, the deep load, contact well in front, the racket finishing above the forehead. The other strokes and the serves follow coaching manuals and published biomechanics.
+  - The trunk does the work: about 175° of shoulder turn on the forehand topspin, and on the backhand the hips drive from the free side to the racket side.
   - Hips, shoulders, arm and wrist follow each other like a kinetic chain, and the racket is fastest at the moment it meets the ball.
   - Body physics: the elbow, forearm and wrist stay within human range, and arms and racket cannot pass through the body or the table.
   - Planted feet with side-steps, step-ins for short balls and a split step as the opponent strikes.
@@ -77,8 +81,9 @@ Gamepads work too.
 npx vitest run
 ```
 
-91 tests cover:
-- physics, stroke solving, rules and match flow
+The tests cover:
+- physics, stroke solving, rules and match flow; an independent umpire re-judges hundreds of rallies from the raw ball events and must agree with the game on every one
+- aiming: 1,452 targets on and around the table, and real clicks from the controller to the landing spot
 - career logic, and AI-vs-AI balance across playing styles and ratings
 - the player model and motion: the racket meets the ball, feet stay planted, no arm inside the body (measured on the real skinned surface), joints within human range
 - difficulty: simulated beginners with human reaction times play whole matches on Easy and Normal, and one completes the lesson

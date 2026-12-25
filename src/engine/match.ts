@@ -27,7 +27,11 @@ export interface PointRecord {
   pressure: number; winProbAfter?: number; duration: number;
   /** who made the last error, if the point ended on an error */
   errorBy?: PlayerIdx; unforced?: boolean;
+  /** what the ball physically did to end the rally (Law 2.10) */
+  how: PointEnd;
 }
+
+export type PointEnd = 'secondBounce' | 'floor' | 'net' | 'long' | 'wide' | 'ownCourt' | 'side' | 'serveOwnMissed' | 'serveTwice' | 'serveOut' | 'toss';
 
 export type MatchEvent =
   | { type: 'serveReady'; who: PlayerIdx }
@@ -37,6 +41,7 @@ export type MatchEvent =
   | { type: 'bounce'; side: Side; x: number; z: number; edge: boolean; speed: number }
   | { type: 'net'; cord: boolean; over: boolean }
   | { type: 'floor'; speed: number }
+  | { type: 'side' }                      // the ball hit the side of the table top, which is not the playing surface (Law 2.01.02)
   | { type: 'whiff'; who: PlayerIdx }
   | { type: 'let' }
   | { type: 'point'; rec: PointRecord }
@@ -203,6 +208,7 @@ export class MatchEngine {
   deadReason: PointReason | null = null;
   crossedLowAt: { x: number; z: number } | null = null; // where the ball dropped below table level
   netStopped = false;
+  private lastContactT = 0;               // last time the ball touched anything
   pendingAward: { winner: PlayerIdx; reason: PointReason; errorBy?: PlayerIdx } | null = null;
   readonly opts: MatchOptions;
 
@@ -375,7 +381,7 @@ export class MatchEngine {
         this.processSwing(this.server);
         if (this.phase === 'toss' && this.ball.v.y < 0 && this.ball.p.y < TABLE.H + 0.01) {
           // missed the toss (or struck too late, below table level): fault
-          this.decide(this.score.receiver, 'tossFault', this.score.server);
+          this.decide(this.score.receiver, 'tossFault', 'toss', this.score.server);
           this.setPhase('pointOver');
         }
         break;
@@ -386,11 +392,9 @@ export class MatchEngine {
         if (!ev && prevY >= SURFACE_Y && this.ball.p.y < SURFACE_Y && !this.crossedLowAt) this.crossedLowAt = { x: this.ball.p.x, z: this.ball.p.z };
         if (ev) this.referee(ev);
         if (this.phase === 'rally') for (const a of this.athletes) this.processSwing(a);
-        if (this.phase === 'rally' && this.phaseT > 12) {
-          // safety net: should never happen, but never let a rally hang
-          const w = this.lastHitter === null ? this.score.receiver : this.lastHitter;
-          this.decide(w as PlayerIdx, 'unreturned');
-        }
+        // A rally lasts as long as the ball is in play. Only if the simulation itself hung (no contact of any
+        // kind for ten seconds, which gravity rules out) is the rally replayed; a point is never invented.
+        if (this.phase === 'rally' && this.time - this.lastContactT > 10) this.callLet();
         break;
       }
       case 'pointOver': {
@@ -471,7 +475,7 @@ export class MatchEngine {
         serve: { spin: choice.spin, length: choice.length, short }, difficulty: 0,
       };
       this.curShots.push(rec);
-      this.lastHitter = a.idx;
+      this.lastHitter = a.idx; this.lastContactT = this.time;
       this.isServeFlight = true; this.serveOwnBounce = false; this.serveNetTouch = false;
       this.bouncesSinceHit = 0; this.bouncedOn = null; this.crossedLowAt = null; this.netStopped = false;
       this.pointStart = this.time;
@@ -500,7 +504,9 @@ export class MatchEngine {
     const vin = Math.hypot(incoming.v.x, incoming.v.y, incoming.v.z);
     const out = executeShot(a.hitter, incoming, {
       stroke: sw.stroke, wing: sw.wing, power: sw.power, target: sw.target, manualOpen: sw.manualOpen,
-      perceivedTop, perceivedSide, quality: q, pressure: this.score.pressure(), fatigue: 1 - a.stamina, steady: a.help?.noise,
+      perceivedTop, perceivedSide, quality: q, pressure: this.score.pressure(), fatigue: 1 - a.stamina,
+      // long rallies end on errors: every shot beyond the fifth is a little harder to control
+      steady: a.help?.noise ?? 1 + 0.13 * Math.max(0, this.curShots.length - 5),
     }, this.rng);
     this.ball.v = out.v; this.ball.w = out.w;
     sw.hit = true;
@@ -513,7 +519,7 @@ export class MatchEngine {
     };
     if (prevShot && prevShot.result === 'pending') prevShot.result = 'in';
     this.curShots.push(rec);
-    this.lastHitter = a.idx;
+    this.lastHitter = a.idx; this.lastContactT = this.time;
     this.isServeFlight = false;
     this.bouncesSinceHit = 0; this.bouncedOn = null; this.crossedLowAt = null; this.netStopped = false;
     const deception = clamp(0.12 + (a.profile.fh.type !== 'inverted' || a.profile.bh.type !== 'inverted' ? 0.25 : 0) + 0.15 * (a.profile.attrs.spin / 100), 0, 1);
@@ -543,6 +549,7 @@ export class MatchEngine {
 
   private referee(ev: ReturnType<typeof stepBall>) {
     if (!ev) return;
+    this.lastContactT = this.time;
     const hitter = this.lastHitter;
     if (hitter === null) return;
     const hSide = this.athletes[hitter].side;
@@ -563,10 +570,10 @@ export class MatchEngine {
         if (this.isServeFlight) {
           if (!this.serveOwnBounce) {
             if (ev.side === hSide) { this.serveOwnBounce = true; return; }
-            this.decide(opp, 'serveFault', hitter); return;     // served straight onto the receiver's side
+            this.decide(opp, 'serveFault', 'serveOwnMissed', hitter); return;     // served straight onto the receiver's side
           }
           if (this.bouncesSinceHit === 0) {
-            if (ev.side === hSide) { this.decide(opp, 'serveFault', hitter); return; } // bounced twice on own side
+            if (ev.side === hSide) { this.decide(opp, 'serveFault', 'serveTwice', hitter); return; } // bounced twice on own side
             // good serve
             if (this.serveNetTouch) { this.callLet(); return; }
             this.bouncesSinceHit = 1; this.bouncedOn = ev.side;
@@ -575,33 +582,34 @@ export class MatchEngine {
             return;
           }
           // receiver never returned it
-          this.decide(hitter, 'ace');
+          this.decide(hitter, 'ace', 'secondBounce');
           return;
         }
         // rally ball
         if (this.bouncesSinceHit === 0) {
-          if (ev.side === hSide) { if (shot) shot.result = this.netStopped ? 'net' : 'ownSide'; this.decide(opp, this.netStopped ? 'net' : 'ownSide', hitter); return; }
+          if (ev.side === hSide) { if (shot) shot.result = this.netStopped ? 'net' : 'ownSide'; this.decide(opp, this.netStopped ? 'net' : 'ownSide', this.netStopped ? 'net' : 'ownCourt', hitter); return; }
           this.bouncesSinceHit = 1; this.bouncedOn = ev.side;
           if (shot) { shot.land = { x: ev.x, z: ev.z }; shot.result = 'in'; }
           this.refreshPath();
           return;
         }
         // second bounce anywhere: the opponent failed to return
-        this.decide(hitter, this.wasWhiffed(opp) ? 'whiff' : 'unreturned');
+        this.decide(hitter, this.wasWhiffed(opp) ? 'whiff' : 'unreturned', 'secondBounce');
         return;
       }
       case 'tableSide':
       case 'floor': {
+        if (ev.kind === 'tableSide') this.emit({ type: 'side' });
         if (ev.kind === 'floor') this.emit({ type: 'floor', speed: Math.hypot(this.ball.v.x, this.ball.v.y, this.ball.v.z) });
         const goodPending = this.isServeFlight ? (this.serveOwnBounce && this.bouncesSinceHit === 1) : this.bouncesSinceHit === 1;
-        if (goodPending) { this.decide(hitter, this.isServeFlight ? 'ace' : (this.wasWhiffed(opp) ? 'whiff' : 'unreturned')); return; }
-        if (this.isServeFlight) { this.decide(opp, 'serveFault', hitter); return; }
+        if (goodPending) { this.decide(hitter, this.isServeFlight ? 'ace' : (this.wasWhiffed(opp) ? 'whiff' : 'unreturned'), 'floor'); return; }
+        if (this.isServeFlight) { this.decide(opp, 'serveFault', this.netStopped ? 'net' : this.serveOwnBounce ? 'serveOut' : 'serveOwnMissed', hitter); return; }
         let reason: PointReason = 'long';
         if (this.netStopped) reason = 'net';
         else if (this.crossedLowAt) reason = Math.abs(this.crossedLowAt.z) <= TABLE.halfL + 0.02 && this.crossedLowAt.z * hSide < 0 ? 'wide' : 'long';
         else if (ev.kind === 'floor' && Math.abs(ev.z) <= TABLE.halfL) reason = 'wide';
         if (shot) shot.result = reason === 'net' ? 'net' : 'out';
-        this.decide(opp, reason, hitter);
+        this.decide(opp, reason, ev.kind === 'tableSide' && reason !== 'net' ? 'side' : (reason as PointEnd), hitter);
         return;
       }
     }
@@ -621,7 +629,7 @@ export class MatchEngine {
   }
   private letPending = false;
 
-  private decide(winner: PlayerIdx, reason: PointReason, errorBy?: PlayerIdx) {
+  private decide(winner: PlayerIdx, reason: PointReason, how: PointEnd, errorBy?: PlayerIdx) {
     if (this.pendingAward || this.phase === 'pointOver' || this.phase === 'matchOver') return;
     this.pendingAward = { winner, reason, errorBy };
     const gamesBefore: [number, number] = [this.score.games[0], this.score.games[1]];
@@ -637,7 +645,7 @@ export class MatchEngine {
     }
     const rec: PointRecord = {
       idx: this.points.length, game: this.score.gameIndex, server, winner, reason, shots: this.curShots,
-      scoreBefore, gamesBefore, pressure, duration: this.time - this.pointStart, errorBy, unforced,
+      scoreBefore, gamesBefore, pressure, duration: this.time - this.pointStart, errorBy, unforced, how,
     };
     if (!this.opts.practice) {
       const info = this.score.awardPoint(winner);
@@ -664,7 +672,7 @@ export class MatchEngine {
     this.ball = cloneBall(b);
     this.ballVisible = true;
     this.curShots = [];
-    this.lastHitter = from;
+    this.lastHitter = from; this.lastContactT = this.time;
     this.isServeFlight = false;
     this.bouncesSinceHit = 0; this.bouncedOn = null; this.crossedLowAt = null; this.netStopped = false;
     this.pendingAward = null;

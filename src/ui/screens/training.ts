@@ -4,7 +4,7 @@ import { h, btn, screens, toast, fmtPct } from '../dom';
 import { save, persist } from '../../game/state';
 import { DRILLS, DrillDef, DrillRun, DrillResult, FeederController, SPIN_CLASSES, SPIN_CLASS_LABEL } from '../../game/drills';
 import { STORY, npcProfile } from '../../game/roster';
-import { runMatch, quickPlayer, showMainMenu } from './menu';
+import { runMatch, quickPlayer, showControls, showMainMenu } from './menu';
 import { showHub } from './career';
 import { lineChart, tableHeat, scatter, C } from '../charts';
 import { landingGrid } from '../../game/analytics';
@@ -35,7 +35,8 @@ export function showTraining(career = false) {
   const el = h('div', { class: 'screen panel-screen' }, h('div', { class: 'panel wide tall' },
     h('div', { class: 'panel-head' }, h('div', null, h('h1', null, 'Training Center'),
       h('div', { class: 'note' }, c ? `Coach Henrik feeds. Each session costs ${ENERGY_COST} energy (you have ${Math.round(c.energy)}%) and builds XP and the attributes it trains.` : 'Coach Henrik feeds the balls. Scores are saved so you can track your progress.')),
-      btn('Back', back, { cls: 'ghost', hotkey: 'Esc' })),
+      h('div', { class: 'head-actions' }, btn('Special shots and controls', () => showControls(() => showTraining(career))), btn('Back', back, { cls: 'ghost', hotkey: 'Esc' }))),
+    h('div', { class: 'note', style: 'margin-bottom:10px' }, 'Every drill accepts the special shots too: F smash, R drive, Q flick, E chop, C lob. During a session you find them under Esc → Controls.'),
     h('div', { class: 'scroll pm-body drill-grid' }, ...cards)));
   screens.show({ el, onBack: back });
 }

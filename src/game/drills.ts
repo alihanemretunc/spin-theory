@@ -14,18 +14,18 @@ export interface DrillDef { id: DrillId; name: string; teaches: string; desc: st
 export const DRILLS: DrillDef[] = [
   { id: 'falkenberg', name: 'Falkenberg Footwork', teaches: 'Footwork · stamina', balls: 30, maxScore: 30, attrs: ['footwork', 'stamina'],
     desc: 'The classic Swedish pattern: backhand, forehand from the backhand corner, then wide forehand. Repeat. Return every ball onto the table.',
-    how: 'Run between the corners with A and D and hit with the arrows. Score = balls returned.' },
+    how: 'Run between the corners with A and D and hit with a click or the arrows. Score = balls returned.' },
   { id: 'loopback', name: 'Loop vs Backspin', teaches: 'Forehand · spin', balls: 20, maxScore: 40, attrs: ['forehand', 'spin'],
-    desc: 'Heavy, long backspin balls. Lift them with topspin (any arrow; ↓ only pushes). Deep landings score double.',
+    desc: 'Heavy, long backspin balls. Lift them with topspin (a click or any arrow; ↓ only pushes). Deep landings score double.',
     how: '2 points for a loop landing in the deep third, 1 for any attacking return on the table, 0 for pushes.' },
   { id: 'spinread', name: 'Spin Reader', teaches: 'Receive / read', balls: 24, maxScore: 24, attrs: ['receive'],
     desc: 'No spin display, no trail colours. Before each ball bounces on your side, call its spin: 1 topspin · 2 backspin · 3 sidespin · 4 no-spin.',
     how: 'Read the feeder\'s stroke, the ball\'s arc and its speed. Ends with your confusion matrix.' },
   { id: 'serve', name: 'Serve Targets', teaches: 'Serve', balls: 15, maxScore: 150, attrs: ['serve'],
-    desc: 'Hit the rings. Short serves must be short, long ones long. Choose the side with ← ↑ → (or a click), the spin with 1-6 and the length with Z/X.',
+    desc: 'Hit the rings. Short serves must be short, long ones long. Click on the ring, or use ← ↑ → with Z/X for the length. Choose the spin with 1-6.',
     how: 'Up to 10 points per serve by distance from the ring centre. Ends with your dispersion plot.' },
   { id: 'counter', name: 'Counter-Pressure', teaches: 'Backhand · control', balls: 25, maxScore: 25, attrs: ['backhand', 'control'],
-    desc: 'Fast, heavy topspin to random spots. Hit early to counter, or play ↓ to block softly.',
+    desc: 'Fast, heavy topspin to random spots. Counter with a held click, or play ↓ to block softly.',
     how: 'Score = balls returned onto the table.' },
 ];
 

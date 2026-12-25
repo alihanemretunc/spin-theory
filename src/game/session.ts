@@ -1,9 +1,9 @@
 // A playable match: engine + 3D view + HUD + input + sound + the live win-probability model.
 
-import { MatchEngine, MatchEvent, PointRecord, Controller, PointReason } from '../engine/match';
+import { MatchEngine, MatchEvent, PointRecord, Controller } from '../engine/match';
 import { HumanController, newHumanInput, HumanInput, Assists } from '../engine/human';
 import { AIController, Brain } from '../engine/ai';
-import { AthleteProfile, StrokeType, STROKE_LABEL } from '../engine/types';
+import { AthleteProfile, StrokeType, STROKE_LABEL, RUBBER_TYPE_LABEL } from '../engine/types';
 import { MatchFormat, PlayerIdx } from '../engine/rules';
 import { matchProb, priorFromRatings, posterior } from '../engine/winprob';
 import { Arena } from '../render/arena';
@@ -48,10 +48,24 @@ export interface SessionHooks {
 
 const CAMS: CameraMode[] = ['behind', 'high', 'broadcast'];
 
-export const REASON_TEXT: Record<PointReason, string> = {
-  ace: 'Service ace', unreturned: 'Winner', whiff: 'Missed the ball', net: 'Into the net', long: 'Long', wide: 'Wide',
-  ownSide: 'Bounced on own side', serveFault: 'Service fault', tossFault: 'Toss fault',
-};
+/** What ended the rally, in plain words and by the Laws (seen from player 0). */
+export function explainPoint(rec: PointRecord, opp: string): string {
+  const winnerIsMe = rec.winner === 0, loser = winnerIsMe ? opp : 'You', last = rec.shots[rec.shots.length - 1];
+  const shot = last ? STROKE_LABEL[last.stroke].toLowerCase() : 'ball', whose = winnerIsMe ? `${opp}'s ${shot}` : `Your ${shot}`;
+  switch (rec.how) {
+    case 'secondBounce': return rec.reason === 'ace' ? `Ace: the serve bounced twice before ${winnerIsMe ? opp : 'you'} reached it` : `Second bounce: ${loser} did not reach the ball`;
+    case 'floor': return rec.reason === 'ace' ? `Ace: ${loser} did not touch the serve` : `${loser} did not return the ball`;
+    case 'net': return `${whose} went into the net`;
+    case 'long': return `${whose} was long: it missed the table`;
+    case 'wide': return `${whose} was wide: it missed the table`;
+    case 'side': return `${whose} hit the side of the table, not the top`;
+    case 'ownCourt': return `${whose} bounced on ${winnerIsMe ? 'their' : 'your'} own half first`;
+    case 'serveOwnMissed': return 'Service fault: the serve must bounce on the server\'s half first';
+    case 'serveTwice': return 'Service fault: the ball bounced twice on the server\'s half';
+    case 'serveOut': return 'Service fault: the serve missed the receiver\'s half';
+    case 'toss': return 'Service fault: the ball was not struck';
+  }
+}
 
 export class MatchSession {
   m: MatchEngine;
@@ -66,7 +80,7 @@ export class MatchSession {
   ended = false;
   private endTimer = -1;
   private prior: { pa: number; pb: number };
-  private lastOppStroke: { stroke: StrokeType; rubber: string } | null = null;
+  private lastOppStroke: { stroke: StrokeType; rubber: string; type: string } | null = null;
   private camIdx = 0;
   private time = 0;
   timeoutPending = false;
@@ -144,13 +158,13 @@ export class MatchSession {
         if (e.who === 1) {
           const p = m.athletes[1].profile;
           const r = sh.stroke === 'serve' || sh.wing === 'fh' ? p.fh : p.bh;
-          this.lastOppStroke = { stroke: sh.stroke, rubber: r.name };
+          this.lastOppStroke = { stroke: sh.stroke, rubber: r.name, type: RUBBER_TYPE_LABEL[r.type] };
         }
         if (e.who === 0 && this.hud && sh.stroke !== 'serve') {
           const guided = this.inp.assists.mode !== 'pro';
           const ph = sh.phase === 'rising' ? 'Early' : sh.phase === 'peak' ? 'Top of bounce' : 'Late';
           const q = Math.round(sh.quality * 100);
-          this.hud.shotFeedback(`${STROKE_LABEL[sh.stroke]} · ${sh.wing === 'fh' ? 'FH' : 'BH'}`, guided ? `${Math.round(sh.speed * 3.6)} km/h` : `${ph} · contact ${q}% · ${sh.speed.toFixed(1)} m/s`, sh.quality > 0.55);
+          this.hud.shotFeedback(`${STROKE_LABEL[sh.stroke]} · ${sh.wing === 'fh' ? 'FH' : 'BH'}`, guided ? `${Math.round(this.hc!.lastPower * 100)}% power · ${Math.round(sh.speed * 3.6)} km/h` : `${ph} · contact ${q}% · ${sh.speed.toFixed(1)} m/s`, sh.quality > 0.55);
         }
         break;
       }
@@ -170,13 +184,11 @@ export class MatchSession {
           const who = rec.winner === 0 ? 'POINT' : `POINT ${m.athletes[1].profile.short}`;
           const gameOrMatch = m.phase === 'matchOver' || sc.matchOver;
           if (!gameOrMatch) {
-            let sub = REASON_TEXT[rec.reason];
-            if (rec.reason === 'unreturned' && rec.shots.length) sub = `${STROKE_LABEL[rec.shots[rec.shots.length - 1].stroke]} winner`;
-            if (rec.errorBy !== undefined && rec.reason !== 'serveFault' && rec.reason !== 'tossFault') sub += rec.unforced ? ' · unforced' : ' · forced';
+            const sub = explainPoint(rec, m.athletes[1].profile.name.split(' ')[0]);
             const flags: string[] = [];
             if (sc.isMatchPoint(0)) flags.push('MATCH POINT'); else if (sc.isMatchPoint(1)) flags.push(`MATCH POINT ${m.athletes[1].profile.short}`);
             else if (sc.isGamePoint(0)) flags.push('GAME POINT'); else if (sc.isGamePoint(1)) flags.push(`GAME POINT ${m.athletes[1].profile.short}`);
-            this.hud.message(flags[0] ?? who, flags.length ? `${who} — ${sub}` : sub, rec.winner === 0 ? 'good' : 'bad', 1.5);
+            this.hud.message(flags[0] ?? who, flags.length ? `${who} — ${sub}` : sub, rec.winner === 0 ? 'good' : 'bad', 2.2);
           }
           if (this.settings.voice && sc.points[0] + sc.points[1] > 0) {
             const s = sc.server;
@@ -250,22 +262,25 @@ export class MatchSession {
     const tempo = this.cfg.demo ? 0.85 : this.cfg.tempo ?? this.settings.tempo;
     const dt = Math.min(dtReal, 0.1) * tempo;
     this.time += dt;
+    this.inp.tempo = tempo;
     this.input?.update(dtReal);
     this.m.update(dt);
     this.hooks.onUpdate?.(dt);
     const showRet = !this.cfg.demo && (this.m.phase === 'rally' || ((this.m.phase === 'serveWait' || this.m.phase === 'toss') && this.m.score.server === 0));
-    const guided = this.inp.assists.mode !== 'pro';
+    const guided = this.inp.assists.mode !== 'pro', pointer = !guided || !!this.input?.pointer;
+    let reticle = showRet && pointer;
     if (this.hc) {
-      const called = this.hc.shot ?? null, serving = this.m.phase === 'serveWait' && this.m.score.server === 0;
-      const show = guided && showRet && (serving || this.m.lastHitter !== 0);
-      const lit = called ? called.lane : this.input?.pointer ? this.hc.laneFromAim() : null;
-      this.view.setLanes(show, lit, !!called, dtReal);
+      const shot = this.hc.shot, serving = this.m.phase === 'serveWait' && this.m.score.server === 0;
+      const show = guided && showRet && (serving || !!shot || this.m.lastHitter !== 0);
+      this.view.setLanes(show && !pointer, shot ? shot.lane : null, !!shot, dtReal);
+      if (reticle) this.view.setTarget(shot?.aim ?? this.inp.aim, !!shot?.aim && !shot.held);
+      if (guided && !show) reticle = false;
     }
-    this.view.update(this.time, dt, showRet && !guided);
+    this.view.update(this.time, dt, reticle);
     this.arena.update(this.time, dt);
     if (this.hud) {
       this.hud.update({
-        m: this.m, hc: this.hc, inp: this.inp, charge: this.input?.chargeLevel ?? 0, winProb: this.winProb, title: this.cfg.title,
+        m: this.m, hc: this.hc, inp: this.inp, charge: this.input?.chargeLevel ?? 0, pointer: this.input?.pointer ? this.input.px : null, winProb: this.winProb, title: this.cfg.title,
         lastOppStroke: this.lastOppStroke, showControls: this.settings.showControls, drill: this.drillHud, tutorial: this.tutorialHud,
       }, dtReal);
     }

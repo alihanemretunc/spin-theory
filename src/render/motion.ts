@@ -216,7 +216,10 @@ export class Motion {
     const w = this.W2D(_e.subVectors(hand, shoulder), _q);
     const L = w.length() || 1e-6;
     const p = rotY(w.x, w.y, w.z, -psi, _q);
-    k[i] = Math.atan2(p.x, p.z) / DEG; k[i + 1] = Math.asin(clamp(p.y / L, -1, 1)) / DEG; k[i + 2] = L / (this.dims.upperArm + this.dims.forearm);
+    let az = Math.atan2(p.x, p.z) / DEG;
+    // keep the angle on one branch: a hand reaches behind the body on its own side, never across the back
+    if (i === C.az && az < -150) az += 360; else if (i === C.faz && az > 150) az -= 360;
+    k[i] = az; k[i + 1] = Math.asin(clamp(p.y / L, -1, 1)) / DEG; k[i + 2] = L / (this.dims.upperArm + this.dims.forearm);
   }
   private fromArm(k: ArrayLike<number>, i: number, shoulder: THREE.Vector3, psi: number, out: THREE.Vector3): THREE.Vector3 {
     const L = clamp(k[i + 2], 0.3, 0.985) * (this.dims.upperArm + this.dims.forearm), az = k[i] * DEG, el = k[i + 1] * DEG;
@@ -409,7 +412,8 @@ export class Motion {
       cv.reset(now, this.cur[c], this.vel[c]);
       if (wait) cv.add(Math.min(p.tPrep, now + 0.4), kr[c]);
       if (wait && p.tPrep > now + 0.4) cv.add(p.tPrep, kr[c]);
-      cv.add(Math.max(now + 0.03, tb + LAG_BACK[c]), kb[c]);
+      // no time left for a backswing: straight to the ball from wherever the arm and body are
+      if (tb - now > 0.09) cv.add(Math.max(now + 0.05, tb + LAG_BACK[c]), kb[c]);
       p.ci = cv.hit = cv.t.length;
       cv.add(p.tc, kc[c]);
       cv.add(p.tc + p.follow + LAG_FIN[c], kf[c]);
@@ -757,7 +761,7 @@ export class Motion {
       const err = Math.hypot(f.pos.x - des[i].x, f.pos.z - des[i].z), oErr = Math.hypot(o.pos.x - des[1 - i].x, o.pos.z - des[1 - i].z);
       const hold = pl && pl.committed && time > pl.tc - pl.fwd && time < pl.tc + 0.1; // drive from the ground through the hit
       const P = this.pose, stretched = Math.hypot(f.pos.x - P.pelvis.x, f.pos.z - P.pelvis.z) > 0.62 * s;
-      const need = hold ? (stretched ? 0.2 : 0.42) : sp > 0.4 ? 0.09 : 0.075;
+      const need = this.sag > 0.15 * s ? 0.1 : hold ? (stretched ? 0.2 : 0.42) : sp > 0.4 ? 0.09 : 0.075;
       if ((err > need || Math.abs(f.yaw - fy[i]) > (hold ? 70 : 24)) && (!o.stepping || ((err > 0.3 || stretched) && o.t > o.dur * 0.4))) {
         if (!o.stepping && oErr > err + 0.02 && oErr > need) continue;
         f.stepping = true; f.t = 0; f.from.copy(f.pos); f.fromYaw = f.yaw; f.toYaw = fy[i];

@@ -2,8 +2,9 @@
 
 import { h, clear } from './dom';
 import { MatchEngine } from '../engine/match';
-import { Cue, HumanController, HumanInput } from '../engine/human';
-import { SERVE_SPIN_LABEL, SERVE_LENGTH_LABEL, SERVE_STYLE_LABEL, STROKE_LABEL, StrokeType, ServeSpin } from '../engine/types';
+import { Cue, HumanController, HumanInput, POWER } from '../engine/human';
+import { onTable } from '../engine/stroke';
+import { SERVE_SPIN_LABEL, SERVE_LENGTH_LABEL, SERVE_STYLE_LABEL, STROKE_LABEL, RUBBER_TYPE_LABEL, StrokeType, ServeSpin } from '../engine/types';
 import { spinLabel } from '../engine/physics';
 import { RPM } from '../game/analytics';
 import { GUIDED_KEYS, SERVE_KEYS, STROKE_KEYS } from './input';
@@ -14,9 +15,11 @@ export interface HudState {
   hc: HumanController | null;
   inp: HumanInput | null;
   charge: number;
+  /** pointer position (px) when the mouse is used, for the power ring */
+  pointer: { x: number; y: number } | null;
   winProb: number[];         // P(player 0 wins), one per point
   title: string;
-  lastOppStroke: { stroke: StrokeType; rubber: string } | null;
+  lastOppStroke: { stroke: StrokeType; rubber: string; type: string } | null;
   showControls: boolean;
   drill?: { title: string; score: string; sub: string } | null;
   tutorial?: import('../game/session').TutorialHud | null;
@@ -50,6 +53,7 @@ export class Hud {
   private servePanel: HTMLElement;
   private controls: HTMLElement; private controlsMode = '';
   private cue: HTMLElement; private cueKey = '';
+  private power: HTMLElement; private powerFill: HTMLElement; private powerTxt: HTMLElement; private ring: HTMLElement; private ringTxt: HTMLElement; private powerT = 0;
   private timing: HTMLElement; private timingFill: HTMLElement;
   private drill: HTMLElement;
   private tut: HTMLElement; private tutKey = '';
@@ -85,11 +89,20 @@ export class Hud {
     this.timing = h('div', { class: 'timing' }, h('div', { class: 'hud-label' }, 'CONTACT'), h('div', { class: 'timing-ring' }, this.timingFill));
     this.controls = h('div', { class: 'controls-hint' });
     this.cue = h('div', { class: 'cue' });
+    this.powerFill = h('div', { class: 'pw-fill' }); this.powerTxt = h('span', null, '');
+    const pct = (v: number) => `${v * 100}%`;
+    this.power = h('div', { class: 'power' },
+      h('div', { class: 'pw-head' }, h('span', null, 'SHOT POWER'), this.powerTxt),
+      h('div', { class: 'pw-bar' }, this.powerFill, h('i', { style: `left:${pct(POWER.strong)}` }), h('i', { style: `left:${pct(POWER.risk)}` })),
+      h('div', { class: 'pw-zones' }, h('span', { style: `width:${pct(POWER.strong)}` }, 'control'), h('span', { style: `width:${pct(POWER.risk - POWER.strong)}` }, 'strong'), h('span', { style: `width:${pct(1 - POWER.risk)}` }, 'wild')));
+    this.ringTxt = h('span', null, ''); this.ring = h('div', { class: 'pw-ring' }, this.ringTxt);
     this.drill = h('div', { class: 'drill-panel hidden' });
     this.tut = h('div', { class: 'tut-panel hidden' });
 
+    const gearOf = (p: typeof a.profile, cls: string) => h('div', { class: `gear ${cls}` }, h('i'), h('div', null, h('div', null, `FH ${RUBBER_TYPE_LABEL[p.fh.type]} · BH ${RUBBER_TYPE_LABEL[p.bh.type]}`), h('span', null, p.blade.name)));
+    const gear = h('div', { class: 'sb-gear' }, gearOf(a.profile, 'me'), gearOf(b.profile, 'opp'));
     this.el = h('div', { class: 'hud guided' },
-      h('div', { class: 'scoreboard' }, this.eventTitle, sbRow(0), sbRow(1), this.sbHist),
+      h('div', { class: 'scoreboard' }, this.eventTitle, sbRow(0), sbRow(1), this.sbHist, practice ? null : gear),
       h('div', { class: 'winprob' }, h('div', { class: 'hud-label' }, 'LIVE WIN PROBABILITY'),
         h('div', { class: 'wp-row' }, h('span', { class: 'wp-name' }, a.profile.short), this.wpA, h('div', { class: 'wp-bar' }, this.wpBar), this.wpB, h('span', { class: 'wp-name' }, b.profile.short)),
         this.wpSpark),
@@ -103,6 +116,8 @@ export class Hud {
       this.servePanel,
       this.controls,
       this.cue,
+      this.power,
+      this.ring,
     );
     if (practice) this.el.classList.add('practice');
     root.appendChild(this.el);
@@ -162,6 +177,7 @@ export class Hud {
     const guided = !!s.inp && s.inp.assists.mode !== 'pro';
     if (this.controlsMode !== String(guided)) { this.controlsMode = String(guided); this.fillControls(guided); this.el.classList.toggle('guided', guided); }
     this.updateCue(s, guided);
+    this.updatePower(s, guided, dt);
 
     if (s.drill) {
       this.drill.classList.remove('hidden');
@@ -188,7 +204,7 @@ export class Hud {
   private fillControls(guided: boolean) {
     clear(this.controls);
     this.controls.append(h('div', { class: 'ch-title' }, 'CONTROLS', h('span', { class: 'ch-dim' }, ' (H to hide)')));
-    if (guided) this.controls.append(...GUIDED_KEYS.map(k => h('div', null, ...k.keys.map(x => h('kbd', null, x)), ' ', k.label)), h('div', { class: 'ch-dim' }, 'Press early for more power'));
+    if (guided) this.controls.append(...GUIDED_KEYS.map(k => h('div', null, ...k.keys.map(x => h('kbd', null, x)), ' ', k.label)), h('div', { class: 'ch-dim' }, 'Aim off the table and it goes out'));
     else this.controls.append(
       h('div', null, h('kbd', null, 'WASD'), ' move  ', h('kbd', null, 'Shift'), ' sprint  ', h('span', { class: 'ch-dim' }, 'mouse = aim')),
       ...STROKE_KEYS.map(k => h('div', null, h('kbd', null, k.key), ' ', k.label)),
@@ -196,12 +212,37 @@ export class Hud {
     this.controls.append(h('div', null, h('kbd', null, 'Tab'), ' camera  ', h('kbd', null, 'T'), ' timeout  ', h('kbd', null, 'Esc'), ' pause'));
   }
 
+  /** Shot power: a bar at the bottom and, with the mouse, a ring around the pointer. */
+  private updatePower(s: HudState, guided: boolean, dt: number) {
+    const hc = s.hc, shot = guided && hc ? hc.shot : null, swinging = guided && s.m.phase === 'rally' && !!s.m.athletes[0].swing && s.m.athletes[0].swing.stroke !== 'serve';
+    if (shot || swinging) this.powerT = 0.45; else this.powerT -= dt;
+    const on = this.powerT > 0 && !!hc && guided;
+    this.power.classList.toggle('show', on);
+    const p = shot ? (shot.soft ? Math.min(shot.power, 0.35) : shot.power) : hc ? hc.lastPower : 0;
+    const zone = p >= POWER.risk ? 'risk' : p >= POWER.strong ? 'strong' : 'soft';
+    if (on) {
+      this.power.className = `power show ${zone}`;
+      this.powerFill.style.width = `${p * 100}%`;
+      this.powerTxt.textContent = `${Math.round(p * 100)}%${shot?.held && p < 1 ? ' · release to set' : ''}`;
+    }
+    // around the pointer: the same number where you are looking
+    const aim = shot?.aim ?? (guided && s.pointer && s.inp ? s.inp.aim : null), out = !!aim && !onTable(aim.x, aim.z);
+    const live = guided && !!s.pointer && (!!shot?.aim || (out && (s.m.phase === 'serveWait' && s.m.score.server === 0 || (s.m.phase === 'rally' && s.m.lastHitter === 1))));
+    this.ring.className = `pw-ring ${live ? 'show' : ''} ${zone} ${out ? 'out' : ''}`;
+    if (live && s.pointer) {
+      if (!shot || shot.held) { this.ring.style.left = `${s.pointer.x}px`; this.ring.style.top = `${s.pointer.y}px`; }
+      this.ring.style.setProperty('--p', `${(shot ? p : 0) * 360}deg`);
+      this.ringTxt.textContent = out ? 'OUT' : shot ? `${Math.round(p * 100)}` : '';
+    }
+  }
+
   /** The one thing to do now, in big letters. */
   private updateCue(s: HudState, guided: boolean) {
     const m = s.m, serving = guided && m.phase === 'serveWait' && m.score.server === 0;
-    const c: Cue | 'serve' = serving ? 'serve' : guided && s.hc ? s.hc.cue : null;
-    if (c === this.cueKey) return;
-    this.cueKey = c ?? '';
+    const cue = guided && s.hc ? s.hc.cue : null, c: Cue | 'serve' = serving ? 'serve' : cue === 'ready' ? null : cue; // once called, the power bar takes over
+    const id = `${c ?? ''}${s.pointer ? 'm' : ''}`;
+    if (id === this.cueKey) return;
+    this.cueKey = id;
     clear(this.cue);
     this.cue.className = `cue ${c ? 'show ' + c : ''}`;
     const put = (keys: string[], text: string) => this.cue.append(...keys.map(k => h('kbd', null, k)), h('span', null, text));
@@ -209,9 +250,8 @@ export class Hud {
     else if (c === 'right') put(['D'], 'go right ►');
     else if (c === 'in') put(['W'], '▲ step in');
     else if (c === 'back') put(['S'], '▼ step back');
-    else if (c === 'hit') put(['←', '↑', '→'], 'hit!');
-    else if (c === 'ready') this.cue.append(h('span', null, '✓'));
-    else if (c === 'serve') put(['←', '↑', '→'], 'serve');
+    else if (c === 'hit') put(s.pointer ? ['Click'] : ['←', '↑', '→'], s.pointer ? 'where you want it' : 'hit!');
+    else if (c === 'serve') put(s.pointer ? ['Click'] : ['←', '↑', '→'], s.pointer ? 'where to serve' : 'serve');
   }
 
   shotFeedback(text: string, sub: string, good: boolean) {
@@ -233,8 +273,8 @@ export class Hud {
     this.spinPanel.dataset.key = key;
     clear(this.spinPanel);
     const opp = s.lastOppStroke;
-    this.spinPanel.append(h('div', { class: 'hud-label' }, 'INCOMING BALL'));
-    if (opp) this.spinPanel.append(h('div', { class: 'sp-stroke' }, `${STROKE_LABEL[opp.stroke]}`, h('span', { class: 'sp-rubber' }, ` · ${opp.rubber}`)));
+    this.spinPanel.append(h('div', { class: 'hud-label' }, "OPPONENT'S SHOT"));
+    if (opp) this.spinPanel.append(h('div', { class: 'sp-stroke' }, `${STROKE_LABEL[opp.stroke]}`, h('span', { class: 'sp-rubber' }, ` · ${opp.rubber} · ${opp.type}`)));
     if (mode === 'pro') {
       this.spinPanel.append(h('div', { class: 'sp-label' }, 'Read it yourself'), h('div', { class: 'sp-sub' }, 'Watch the stroke & rubber. Set the racket angle.'));
       return;
@@ -267,7 +307,7 @@ export class Hud {
       h('div', { class: 'sv-grid' }, ...SERVE_KEYS.map((k: ServeSpin, i) => h('div', { class: `sv-opt ${s.inp!.serveSpin === k ? 'on' : ''}` }, h('kbd', null, String(i + 1)), SERVE_SPIN_LABEL[k]))),
       h('div', { class: 'sv-len' }, h('kbd', null, 'Z'), ...(['short', 'half', 'long'] as const).map(l => h('span', { class: `sv-l ${s.inp!.serveLength === l ? 'on' : ''}` }, SERVE_LENGTH_LABEL[l])), h('kbd', null, 'X')),
       h('div', { class: 'sv-len' }, h('kbd', null, 'V'), h('span', { class: 'sv-l on' }, SERVE_STYLE_LABEL[s.inp.serveStyle])),
-      h('div', { class: 'sv-go' }, m.phase === 'serveWait' ? (s.inp.assists.mode !== 'pro' ? '← ↑ → or click a side of the table to serve there' : 'A / D to choose where you stand · aim with the mouse · Click / Space to toss') : s.inp.assists.timing ? 'Striking…' : 'Click again to strike — low contact = better'),
+      h('div', { class: 'sv-go' }, m.phase === 'serveWait' ? (s.inp.assists.mode !== 'pro' ? 'Click where the serve should land, or ← ↑ →' : 'A / D to choose where you stand · aim with the mouse · Click / Space to toss') : s.inp.assists.timing ? 'Striking…' : 'Click again to strike — low contact = better'),
     );
   }
 

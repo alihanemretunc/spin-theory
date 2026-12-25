@@ -6,7 +6,7 @@ import { save, persist, ASSIST_PRESETS, AssistPreset } from '../../game/state';
 import { sfx } from '../../audio/sfx';
 import { STORY, FIELD, npcProfile, NPCDef, eloExpected } from '../../game/roster';
 import { makeProfile, overall } from '../../engine/profiles';
-import { ATTR_KEYS, ATTR_LABEL, STYLE_INFO, StyleId, AthleteProfile } from '../../engine/types';
+import { ATTR_KEYS, ATTR_LABEL, RUBBER_TYPE_LABEL, STYLE_INFO, StyleId, AthleteProfile } from '../../engine/types';
 import { MatchFormat } from '../../engine/rules';
 import { matchProb, priorFromRatings } from '../../engine/winprob';
 import { radar } from '../charts';
@@ -19,6 +19,8 @@ import { showTraining } from './training';
 import { showSpinLab } from './spinlab';
 import { showAcademy } from './academy';
 import { startTutorial } from './tutorial';
+import { showPreMatch, equipmentTable, rubberAdvice } from './prematch';
+import { headToHead, recordQuickMatch } from '../../game/h2h';
 import { Brain, AIController } from '../../engine/ai';
 
 export const isElectron = () => typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent);
@@ -115,7 +117,9 @@ export function showQuickMatch() {
           h('div', { class: 'kv' }, h('span', null, 'Elo expected score'), h('b', null, fmtPct(eloExpected(me.rating, op.rating)))),
           h('div', { class: 'kv' }, h('span', null, 'Point on your serve'), h('b', null, fmtPct(pr.pa))),
           h('div', { class: 'kv' }, h('span', null, 'Point on their serve'), h('b', null, fmtPct(pr.pb))),
-          h('div', { class: 'kv' }, h('span', null, 'Rubbers'), h('b', null, `${op.fh.name} / ${op.bh.name}`)),
+          h('div', { class: 'kv' }, h('span', null, 'Head to head'), h('b', null, (x => x.w + x.l ? `${x.w} – ${x.l}` : 'first meeting')(headToHead(save, o.id)))),
+          h('div', { class: 'kv' }, h('span', null, 'Forehand / backhand rubber'), h('b', null, `${RUBBER_TYPE_LABEL[op.fh.type]} / ${RUBBER_TYPE_LABEL[op.bh.type]}`)),
+          h('div', { class: 'kv' }, h('span', null, 'Blade'), h('b', null, op.blade.name)),
           h('div', { class: 'legend' }, h('i', { style: 'background:var(--me)' }), 'You  ', h('i', { style: 'background:var(--opp)' }), o.name.split(' ')[0]),
         )),
       h('p', { class: 'note' }, 'Win probability: an exact Markov chain over ITTF scoring, seeded with rating-based point probabilities.'),
@@ -134,7 +138,7 @@ export function showQuickMatch() {
   const start = () => {
     const o = opps[oppIdx];
     const cfg: SessionConfig = { me: quickPlayer(level, style), opp: npcProfile(o), format: QUICK_FORMATS[fmt].f, seed: (Date.now() & 0xffffff) | 1, aiLevel, title: 'Quick Match', brain: new Brain() };
-    runMatch(cfg, r => { save.quickPlayed++; persist(); showPostMatch(r, () => showQuickMatch()); });
+    showPreMatch(cfg, () => runMatch(cfg, r => { save.quickPlayed++; recordQuickMatch(save, r); persist(); showPostMatch(r, () => showQuickMatch()); }), () => showQuickMatch());
   };
 
   const el = h('div', { class: 'screen panel-screen' },
@@ -201,10 +205,16 @@ export function showPause(session: MatchSession, onQuit: () => void) {
       h('div', { class: 'menu-list' },
         btn('Resume', resume, { hotkey: 'Esc' }),
         btn('Settings', () => showSettings(() => showPause(session, onQuit), true)),
-        btn('Controls', () => showControls(() => showPause(session, onQuit))),
+        btn('Controls and special shots', () => showControls(() => showPause(session, onQuit))),
+        session.cfg.practice ? null : btn('Blades and rubbers', () => showEquipment(session, () => showPause(session, onQuit))),
         session.cfg.practice ? btn('End session', () => session.finish(true)) : btn('Forfeit & quit', () => { session.setPaused(false); session.ended = true; onQuit(); }, { cls: 'danger' }),
       )));
   screens.show({ el, onBack: resume });
+}
+
+function showEquipment(session: MatchSession, back: () => void) {
+  const [a, b] = session.m.athletes;
+  screens.show({ el: h('div', { class: 'screen overlay' }, h('div', { class: 'panel' }, h('div', { class: 'panel-head' }, h('h1', null, 'Blades and rubbers'), btn('Back', back, { cls: 'primary', hotkey: 'Esc' })), equipmentTable(a.profile, b.profile), ...rubberAdvice(b.profile))), onBack: back });
 }
 
 /** ITTF: one timeout of up to 1 minute per player per match. We use it for a live analytics briefing. */
@@ -291,18 +301,18 @@ export function showControls(back: () => void) {
       h('div', { class: 'controls-grid' },
         h('table', { class: 'ctable' }, h('tbody', null,
           head('Easy and Normal'),
-          k('A D', 'run to the ball: you stop at the right spot by yourself'), k('← ↑ →', 'hit to the left, middle or right of the table'), k('↓', 'soft, safe return'),
-          k('Click', 'the same with the mouse: click a side of the table (right click = soft)'), k('Space', 'hit to the open side'),
-          h('tr', null, h('td', null, ''), h('td', null, 'Press any time after your opponent hits. The earlier you press, the harder you hit.')),
-          k('W S', 'step in / step back'), k('R Q F E C', 'if you want a certain stroke: drive, flick, smash, chop, lob'),
+          k('A D', 'run to the ball: you stop at the right spot by yourself'), k('Click', 'hit exactly where you point. Point off the table and the ball goes out'), k('← ↑ →', 'or hit to the left, middle or right with the keys'),
+          k('Hold', 'power: a tap is a controlled ball, a long hold a hard one. In the red zone the shot goes wild'), k('↓', 'soft return (or right click)'), k('Space', 'hit to the open side'), k('W S', 'step in / step back'),
+          head('Special shots (any level, hold for power)'),
+          k('F', 'smash: high balls'), k('R', 'drive: fast and flat'), k('Q', 'flick: attack a short ball over the table'), k('E', 'chop: heavy backspin from far back'), k('C', 'lob: high and deep, buys time'),
           head('Serving'),
-          k('← ↑ →', 'serve to that side (or click, or Space)'), k('1 2 3 4 5 6', 'spin: back · top · side · side-back · side-top · no-spin'), k('Z X', 'shorter / longer'), k('V', 'technique: forehand pendulum · reverse pendulum · backhand · tomahawk'),
+          k('Click', 'serve exactly where you point (short or long)'), k('← ↑ →', 'or to a side, with the length from Z X'), k('1 2 3 4 5 6', 'spin: back · top · side · side-back · side-top · no-spin'), k('Z X', 'shorter / longer'), k('V', 'technique: forehand pendulum · reverse pendulum · backhand · tomahawk'),
         )),
         h('table', { class: 'ctable' }, h('tbody', null,
           head('Match'),
           k('Tab', 'camera'), k('T', 'timeout (once per match): live analytics'), k('H', 'show / hide controls'), k('Esc', 'pause'),
           head('Pro (manual controls)'),
-          k('W A S D', 'move freely'), k('Shift', 'sprint'), k('Mouse', 'exact aim'),
+          k('W A S D', 'move freely'), k('Shift', 'sprint'), k('Mouse', 'exact aim, on the table or off it'),
           k('LMB', 'loop: hold for power, release to swing'), k('RMB Space', 'push · block'), k('R Q F E C', 'drive · flick · smash · chop · lob'), k('Wheel', 'racket angle: open against backspin, close against topspin'),
           head('Gamepad'),
           h('tr', null, h('td', null, 'Easy / Normal'), h('td', null, 'left stick move · A hit (right stick = side) · X soft · d-pad = side')),
