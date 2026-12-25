@@ -1,4 +1,19 @@
-// Synthesised sound: no audio files, everything generated with WebAudio.
+// Sound. The ball is real: recorded racket hits and bounces, layered by how hard the ball is struck, coloured by the
+// rubber and placed in an arena. Menus, crowd and music are generated with WebAudio.
+
+import { CLIPS, ClipSet, bytesOf } from './clips';
+import type { RubberType } from '../engine/types';
+
+/** Where a sound happens on court (world x / z, metres). */
+export interface At { x: number; z: number }
+
+/** How each rubber changes the racket sound: pitch, brightness (Hz of the low-pass), click level (dB above 5 kHz). */
+const RUBBER_TONE: Record<RubberType, { rate: number; bright: number; click: number }> = {
+  inverted: { rate: 1, bright: 16000, click: 0 },
+  shortPips: { rate: 1.07, bright: 18000, click: 4 },     // thin and crisp
+  longPips: { rate: 1.12, bright: 5500, click: -3 },      // hollow
+  anti: { rate: 0.94, bright: 2800, click: -6 },          // dull thud
+};
 
 export class Sfx {
   ctx: AudioContext | null = null;
@@ -8,6 +23,9 @@ export class Sfx {
   musicVolume = 0.35;
   voice = true;
   private noiseBuf: AudioBuffer | null = null;
+  private clips: Partial<Record<ClipSet, AudioBuffer[]>> = {};
+  private last: Partial<Record<ClipSet, number>> = {};
+  private court!: GainNode;   // everything the ball does
 
   ensure() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -19,6 +37,51 @@ export class Sfx {
     this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.buildCourt();
+  }
+
+  /** Dry court microphones plus the quiet echo of a big hall. */
+  private buildCourt() {
+    const ctx = this.ctx!;
+    this.court = ctx.createGain(); this.court.gain.value = 1.35;
+    // a fast limiter: several loud hits at once never distort
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.0005; lim.release.value = 0.06;
+    lim.connect(this.master); this.court.connect(lim);
+    const n = Math.round(ctx.sampleRate * 1.3), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c); let lp = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / ctx.sampleRate;
+        if (t < 0.018) continue;                                    // the walls are far away
+        const damp = Math.exp(-t * 2.2) * 0.75 + 0.05;               // air and crowd swallow the highs first
+        lp += (Math.random() * 2 - 1 - lp) * damp;
+        d[i] = lp * Math.exp(-t * 5.2);
+      }
+      for (const [t, g] of [[0.021, 0.5], [0.034, 0.35], [0.047, 0.28]] as const) d[Math.round((t + c * 0.003) * ctx.sampleRate)] += g; // floor, barriers, stands
+    }
+    const hall = ctx.createConvolver(); hall.buffer = ir;
+    const wet = ctx.createGain(); wet.gain.value = 0.34;
+    this.court.connect(hall); hall.connect(wet); wet.connect(lim);
+    for (const k of Object.keys(CLIPS) as ClipSet[]) Promise.all(CLIPS[k].map(u => ctx.decodeAudioData(bytesOf(u)))).then(b => { this.clips[k] = b; }).catch(e => console.warn('sound clip failed to load', k, e));
+  }
+
+  /** Play one recorded hit; never the same take twice in a row, each a touch different in pitch and level. */
+  private play(set: ClipSet, gain: number, at: At, o: { rate?: number; bright?: number; click?: number; delay?: number } = {}) {
+    const ctx = this.ctx, takes = this.clips[set];
+    if (!ctx || !takes || gain < 0.004) return;
+    let i = Math.floor(Math.random() * takes.length);
+    if (i === this.last[set]) i = (i + 1) % takes.length;
+    this.last[set] = i;
+    const t = ctx.currentTime + (o.delay ?? 0), s = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner();
+    s.buffer = takes[i]; s.playbackRate.value = (o.rate ?? 1) * (0.98 + Math.random() * 0.04);
+    // the listener sits behind the near end: the far side is a little quieter
+    g.gain.value = gain * (0.93 + Math.random() * 0.14) * Math.min(1.1, Math.max(0.55, 0.86 + at.z * 0.1));
+    pan.pan.value = Math.max(-0.6, Math.min(0.6, at.x * 0.32));
+    let node: AudioNode = s;
+    if (o.click) { const f = ctx.createBiquadFilter(); f.type = 'highshelf'; f.frequency.value = 5000; f.gain.value = o.click; node.connect(f); node = f; }
+    if (o.bright && o.bright < 16000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.bright; f.Q.value = 0.4; node.connect(f); node = f; }
+    node.connect(g); g.connect(pan); pan.connect(this.court);
+    s.start(t); s.onended = () => pan.disconnect();
   }
 
   setVolume(v: number) { this.volume = v; if (this.ctx) this.master.gain.value = v; }
@@ -44,22 +107,31 @@ export class Sfx {
     s.start(t, Math.random()); s.stop(t + dur + 0.05);
   }
 
-  /** racket contact: brighter and louder for power shots, "brushier" for spin strokes */
-  hit(power: number, spinny: boolean, pan = 0) {
+  /**
+   * Racket contact. Soft touches use the woody "tock" recordings, hard ones the sharp crack; in between they blend.
+   * A brushed topspin is quieter and darker than a flat hit of the same power, as in a real match.
+   */
+  hit(power: number, spinny: boolean, at: At = { x: 0, z: 1.5 }, rubber: RubberType = 'inverted', bladeSpeed = 1, level = 1) {
     this.ensure();
-    const p = Math.max(0.15, power);
-    this.tone(1250 + p * 900, 0.045, 0.22 + p * 0.25, 'triangle');
-    this.noise(spinny ? 0.06 : 0.03, 0.25 + p * 0.3, spinny ? 3200 : 2200, 1.2);
-    void pan;
+    const p = Math.max(0, Math.min(1, power)), k = RUBBER_TONE[rubber], hard = Math.min(1, Math.max(0, (p - 0.15) / 0.55));
+    const loud = level * (0.3 + 0.62 * Math.pow(p, 1.2)) * (spinny ? 0.8 : 1);
+    const rate = k.rate * (0.9 + 0.1 * bladeSpeed), click = k.click + (spinny ? -3 : 1) + 3 * p, bright = spinny ? Math.min(k.bright, 9000) : k.bright;
+    this.play('soft', loud * Math.sqrt(1 - hard) * 0.85, at, { rate: rate * 1.02, bright, click });
+    this.play('hard', loud * Math.sqrt(hard), at, { rate: rate * (1.14 + 0.1 * p), bright, click }); // pro blades speak higher than the recorded one
   }
-  bounce(speed: number) {
+  /** Ball on table: the knock of the table top and the click of the ball. */
+  bounce(speed: number, at: At = { x: 0, z: 0 }, level = 1) {
     this.ensure();
-    const k = Math.min(1, speed / 12);
-    this.tone(980 + k * 300, 0.035, 0.12 + k * 0.2, 'sine', 0, 0.8);
-    this.noise(0.025, 0.12 + k * 0.15, 1800, 2);
+    const k = Math.min(1, speed / 13);
+    this.play('table', level * (0.16 + 0.5 * Math.pow(k, 1.1)), at, { rate: 1.04 + 0.06 * k, click: 2 + 2 * k });
   }
-  net() { this.ensure(); this.noise(0.12, 0.25, 420, 1.5); this.tone(180, 0.1, 0.1, 'sine'); }
-  floor(speed: number) { this.ensure(); const k = Math.min(1, speed / 8); this.tone(620, 0.05, 0.05 + k * 0.1, 'sine', 0, 0.7); }
+  /** The ball in the net: a muffled, dead touch and a rustle of the mesh. */
+  net(at: At = { x: 0, z: 0 }, cord = false) {
+    this.ensure();
+    this.play(cord ? 'soft' : 'table', cord ? 0.22 : 0.16, at, { rate: cord ? 1.25 : 0.7, bright: cord ? 5000 : 900 });
+    this.noise(0.09, 0.05, 1700, 0.8, 'bandpass', 0.004, 0.012);
+  }
+  floor(speed: number, at: At = { x: 0, z: 0 }, level = 1) { this.ensure(); const k = Math.min(1, speed / 9); this.play('floor', level * (0.05 + 0.26 * k), at, { rate: 0.94, bright: 7500 }); }
   whoosh() { this.ensure(); this.noise(0.14, 0.05, 900, 0.7, 'bandpass', 0, 0.06); }
   applause(level: number) {
     this.ensure();

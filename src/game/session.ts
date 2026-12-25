@@ -154,7 +154,9 @@ export class MatchSession {
     switch (e.type) {
       case 'hit': {
         const sh = e.shot;
-        sfx.hit(sh.power * vol, sh.stroke === 'loop' || sh.stroke === 'chop' || sh.stroke === 'serve');
+        const pr = m.athletes[e.who].profile, rub = sh.wing === 'fh' ? pr.fh : pr.bh;
+        // how hard the racket meets the ball: from the speed it leaves with (3 m/s touch .. 20 m/s smash)
+        sfx.hit(clamp((sh.speed - 3) / 17, 0, 1), sh.stroke === 'loop' || sh.stroke === 'chop' || sh.stroke === 'serve' || sh.stroke === 'lob', sh.contact, rub.type, pr.blade.speed, vol);
         if (e.who === 1) {
           const p = m.athletes[1].profile;
           const r = sh.stroke === 'serve' || sh.wing === 'fh' ? p.fh : p.bh;
@@ -169,9 +171,10 @@ export class MatchSession {
         break;
       }
       case 'swing': if (!demo && e.who === 0 && e.stroke !== 'serve') sfx.whoosh(); break;
-      case 'bounce': sfx.bounce(e.speed * vol); if (e.edge && this.hud) this.hud.message('EDGE!', '', 'info', 1); break;
-      case 'net': if (!demo) sfx.net(); break;
-      case 'floor': if (!demo) sfx.floor(e.speed); break;
+      case 'bounce': sfx.bounce(e.speed, e, vol); if (e.edge && this.hud) this.hud.message('EDGE!', '', 'info', 1); break;
+      case 'net': if (!demo) sfx.net(m.ball.p, e.cord); break;
+      case 'floor': if (!demo) sfx.floor(e.speed, m.ball.p); break;
+      case 'after': if (!demo) { if (e.surface === 'table') sfx.bounce(e.speed, m.ball.p, 0.8); else sfx.floor(e.speed, m.ball.p); } break;
       case 'whiff': if (this.hud && e.who === 0) this.hud.shotFeedback('Missed', this.inp.assists.mode === 'pro' ? 'swing timing or position' : 'just out of reach', false); break;
       case 'let': if (this.hud) { this.hud.message('LET', 'the serve touched the net — replay', 'info', 1.6); if (this.settings.voice) sfx.call('Let'); } break;
       case 'point': {

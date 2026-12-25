@@ -41,6 +41,7 @@ export type MatchEvent =
   | { type: 'bounce'; side: Side; x: number; z: number; edge: boolean; speed: number }
   | { type: 'net'; cord: boolean; over: boolean }
   | { type: 'floor'; speed: number }
+  | { type: 'after'; surface: 'table' | 'floor'; speed: number } // the dead ball still bouncing after the point (sound only)
   | { type: 'side' }                      // the ball hit the side of the table top, which is not the playing surface (Law 2.01.02)
   | { type: 'whiff'; who: PlayerIdx }
   | { type: 'let' }
@@ -398,7 +399,8 @@ export class MatchEngine {
         break;
       }
       case 'pointOver': {
-        stepBall(this.ball, dt);
+        const ev = stepBall(this.ball, dt);
+        if (ev && (ev.kind === 'table' || ev.kind === 'floor')) { const sp = ev.kind === 'table' ? Math.abs(ev.vIn.y) : Math.abs(this.ball.v.y); if (sp > 0.35) this.emit({ type: 'after', surface: ev.kind, speed: sp }); }
         for (const a of this.athletes) if (a.swing && this.time > a.swing.tEnd) { a.lastSwing = a.swing; a.swing = null; }
         if (this.phaseT > 1.5) this.finishPoint();
         break;

@@ -73,6 +73,7 @@ Gamepads work too.
   - Hips, shoulders, arm and wrist follow each other like a kinetic chain, and the racket is fastest at the moment it meets the ball.
   - Body physics: the elbow, forearm and wrist stay within human range, and arms and racket cannot pass through the body or the table.
   - Planted feet with side-steps, step-ins for short balls and a split step as the opponent strikes.
+- **Real ball sound.** Recorded racket hits and bounces, layered by how hard the ball is struck, coloured by rubber type and blade, and placed in an arena.
 - **Post-match analytics.** Win-probability timeline, serve and receive splits, rally-length distribution, landing heatmaps and spin-read error.
 
 ## Tests
@@ -89,3 +90,10 @@ The tests cover:
 - difficulty: simulated beginners with human reaction times play whole matches on Easy and Normal, and one completes the lesson
 
 `npm run test` needs about half a minute. `npm run build` writes the desktop build to `dist/`.
+
+## Sound credits
+
+The ball sounds are cut from recordings on freesound.org, all released under Creative Commons 0:
+- [ping pong.wav](https://freesound.org/people/bruno.auzet/sounds/529788/) by bruno.auzet
+- [Table Tennis Volley.wav](https://freesound.org/people/cribbler/sounds/376508/) by cribbler
+- [ping pong ball](https://freesound.org/people/DigPro120/sounds/859918/) by DigPro120
