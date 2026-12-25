@@ -30,7 +30,7 @@ export class CharacterView {
       shirt: L.shirt, trim: L.trim, shorts: L.shorts, height: L.height,
       build: BUILD[profile.style] ?? 0.5, seed: h,
     }, castShadow);
-    this.motion = new Motion(this.model.dims, profile.hand);
+    this.motion = new Motion(this.model.dims, profile.hand, h);
     this.group.add(this.model.group);
 
     // racket: blade with a red forehand rubber (+z) and a black backhand rubber, flared handle (-y)
@@ -50,8 +50,19 @@ export class CharacterView {
     this.group.add(this.racket);
   }
 
+  private blinkAt = 1; private effort = 0; private lastT = 0;
+  /** Blinks at uneven moments; concentrated in a rally, fierce in the stroke and after a point won. */
+  private expression(a: Athlete, m: MatchEngine, time: number) {
+    const dt = Math.min(0.1, Math.max(0, time - this.lastT)); this.lastT = time;
+    if (time > this.blinkAt + 0.16 || time < this.blinkAt - 8) this.blinkAt = time + (m.phase === 'rally' ? 2.6 : 1.2) + Math.random() * 3;
+    const b = (time - this.blinkAt) / 0.16, want = Math.max(this.motion.cheerW, a.swing && !a.swing.contactDone ? 0.7 : m.phase === 'rally' ? 0.3 : 0.1);
+    this.effort += (want - this.effort) * (1 - Math.exp(-dt * 9));
+    this.model.face(this.effort, b > 0 && b < 1 ? Math.sin(Math.PI * b) : 0);
+  }
+
   update(a: Athlete, m: MatchEngine, time: number) {
     this.motion.update(a, m, time);
+    this.expression(a, m, time);
     const P = this.motion.pose, r = this.motion.racket;
     const side = a.profile.hand === 1 ? 'R' : 'L';
     const wr = side === 'R' ? P.wristR : P.wristL;

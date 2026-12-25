@@ -44,6 +44,7 @@ export interface HumanPose {
   hipL: THREE.Vector3; kneeL: THREE.Vector3; ankleL: THREE.Vector3; toeL: THREE.Vector3;
   hipR: THREE.Vector3; kneeR: THREE.Vector3; ankleR: THREE.Vector3; toeR: THREE.Vector3;
   gripR: boolean; gripL: boolean;   // true = closed racket grip, false = open/relaxed hand
+  fistL?: boolean; fistR?: boolean; // the hand without a racket, clenched
 }
 
 /** Neutral dimensions for a given height/build (same numbers HumanModel.dims holds). */
@@ -158,11 +159,14 @@ const ARM0 = [6, 16] as const;
 const A_CLAV = 0, A_SHMID = 1, A_UARM = 2, A_ELMID = 3, A_FA0 = 4, A_FA1 = 5, A_FA2 = 6, A_HAND = 7, A_GRIP = 8, A_OPEN = 9;
 const LEG0 = [26, 31] as const;
 const L_HIPMID = 0, L_THIGH = 1, L_KNEEMID = 2, L_SHIN = 3, L_FOOT = 4;
-const NB = 36;
+/** closed fists without a racket (left, right) */
+const FIST0 = 36;
+const NB = 38;
 const BONE_NAMES = (() => {
   const n = ['pelvis', 'spine1', 'spine2', 'chest', 'neck', 'head'];
   for (const s of ['L', 'R']) n.push(...['clav', 'shoulderMid', 'upperArm', 'elbowMid', 'forearm0', 'forearm1', 'forearm2', 'hand', 'handGrip', 'handOpen'].map(x => x + s));
   for (const s of ['L', 'R']) n.push(...['hipMid', 'thigh', 'kneeMid', 'shin', 'foot'].map(x => x + s));
+  n.push('fistL', 'fistR');
   return n;
 })();
 
@@ -363,10 +367,12 @@ class Solver {
       this.fore[si].copy(sF2);
       P[b0 + A_SHMID].copy(sh); P[b0 + A_UARM].copy(sh);
       P[b0 + A_ELMID].copy(el); P[b0 + A_FA0].copy(el); P[b0 + A_FA1].copy(el); P[b0 + A_FA2].copy(el);
-      P[b0 + A_HAND].copy(wr); P[b0 + A_GRIP].copy(wr); P[b0 + A_OPEN].copy(wr);
+      P[b0 + A_HAND].copy(wr); P[b0 + A_GRIP].copy(wr); P[b0 + A_OPEN].copy(wr); P[FIST0 + si].copy(wr);
       const grip = si === 0 ? p.gripL : p.gripR;
+      const fist = !grip && (si === 0 ? p.fistL : p.fistR);
       this.S[b0 + A_GRIP] = grip ? 1 : 1e-4;
-      this.S[b0 + A_OPEN] = grip ? 1e-4 : 1;
+      this.S[FIST0 + si] = fist ? 1 : 1e-4;
+      this.S[b0 + A_OPEN] = grip || fist ? 1e-4 : 1;
     }
 
     // ---- legs
@@ -419,7 +425,7 @@ class Solver {
       qT.setFromAxisAngle(this.fore[si], rel * 2 / 3);
       Q2[a0 + A_FA2].copy(Q2[a0 + A_FA0]).premultiply(qT);
       Q2[a0 + A_GRIP].copy(Q2[a0 + A_HAND]);
-      Q2[a0 + A_OPEN].copy(Q2[a0 + A_HAND]);
+      Q2[a0 + A_OPEN].copy(Q2[a0 + A_HAND]); Q2[FIST0 + si].copy(Q2[a0 + A_HAND]);
     }
   }
 
@@ -785,6 +791,35 @@ export class HumanModel {
   private readonly looks: Required<HumanLooks>;
   private readonly k: number;
   private readonly mats: THREE.Material[] = [];
+  private readonly faces: THREE.SkinnedMesh[] = [];
+  private headBind = new THREE.Matrix4();
+  private eyeVerts: [number, number] = [0, 0];
+
+  /** Expression: `fierce` 0..1 draws the brows down and presses the lips, `blink` 0..1 closes the eyes. */
+  face(fierce: number, blink: number): void {
+    for (const m of this.faces) if (m.morphTargetInfluences) { m.morphTargetInfluences[0] = fierce; m.morphTargetInfluences[1] = blink; }
+  }
+
+  /** Morph targets for the expression, computed from where each vertex sits on the head. */
+  private faceMorphs(geo: THREE.BufferGeometry, skin: boolean) {
+    const pos = geo.getAttribute('position'), n = pos.count, fierce = new Float32Array(n * 3), blink = new Float32Array(n * 3);
+    const inv = this.headBind.clone().invert(), p = new THREE.Vector3(), d = new THREE.Vector3(), o = new THREE.Vector3(0, 0, 0).applyMatrix4(this.headBind);
+    const g = (x: number, w: number) => Math.exp(-((x / w) ** 2));
+    for (let i = 0; i < n; i++) {
+      p.fromBufferAttribute(pos, i).applyMatrix4(inv);
+      const put = (out: Float32Array, x: number, y: number, z: number) => { d.set(x, y, z).applyMatrix4(this.headBind).sub(o); out[i * 3] = d.x; out[i * 3 + 1] = d.y; out[i * 3 + 2] = d.z; };
+      if (skin && i >= this.eyeVerts[0] && i < this.eyeVerts[1]) { put(blink, 0, 0, -0.0065); put(fierce, 0, 0, -0.0007); continue; }
+      if (p.z < 0.035 || Math.abs(p.x) > 0.075 || p.y > 0.06 || p.y < -0.1) continue;
+      const ax = Math.abs(p.x), sx = Math.sign(p.x), front = clamp((p.z - 0.035) / 0.02, 0, 1);
+      // brows: inner ends down and together, outer ends up a little; cheeks tighten under the eyes
+      const inner = g(ax - 0.014, 0.014) * g(p.y - 0.024, 0.013), outer = g(ax - 0.05, 0.014) * g(p.y - 0.026, 0.012), cheek = g(ax - 0.033, 0.02) * g(p.y + 0.014, 0.01);
+      // mouth: lips pressed, corners firm
+      const lips = g(p.x, 0.026) * g(p.y + 0.066, 0.013), corner = g(ax - 0.026, 0.009) * g(p.y + 0.066, 0.01);
+      put(fierce, front * (-sx * 0.0035 * inner), front * (-0.0075 * inner + 0.0025 * outer + 0.0025 * cheek - (p.y + 0.066) * 0.4 * lips - 0.003 * corner), front * (0.0022 * inner + 0.001 * cheek - 0.0012 * lips));
+    }
+    geo.morphAttributes.position = [new THREE.BufferAttribute(fierce, 3), new THREE.BufferAttribute(blink, 3)];
+    geo.morphTargetsRelative = true;
+  }
 
   constructor(looks: HumanLooks, castShadow = true) {
     const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -845,7 +880,8 @@ export class HumanModel {
     let tris = 0;
     const add = (g: Geo, m: THREE.Material, name: string) => {
       if (!g.nv) return;
-      const geo = g.build();
+      const geo = g.build(), face = name === 'skin' || name === 'hair';
+      if (face) this.faceMorphs(geo, name === 'skin');
       tris += g.tris;
       const mesh = new THREE.SkinnedMesh(geo, m);
       mesh.name = name;
@@ -853,7 +889,7 @@ export class HumanModel {
       mesh.frustumCulled = false;
       mesh.castShadow = castShadow;
       mesh.receiveShadow = castShadow;
-      this.meshes.push(mesh);
+      this.meshes.push(mesh); if (face) this.faces.push(mesh);
       this.group.add(mesh);
     };
     add(gSkin, skinMat, 'skin');
@@ -1251,6 +1287,7 @@ export class HumanModel {
     const vr = (a: number) => 1 + (rnd() * 2 - 1) * a;
     const fv = { nose: vr(0.12), noseW: vr(0.12), jaw: vr(0.06), chin: vr(0.3), brow: vr(0.25), cheek: vr(0.25), lip: vr(0.2), eyeX: vr(0.05), hairline: (rnd() * 2 - 1) * 0.004 };
     const headM = new THREE.Matrix4().compose(S.P[HEAD], S.Q[HEAD], new THREE.Vector3(hs, hs, hs));
+    this.headBind.copy(headM);
     const skin = new THREE.Color(L.skin), hairC = new THREE.Color(L.hair);
     const skinRed = skin.clone().multiply(new THREE.Color(1.08, 0.84, 0.82));
     const lipC = skin.clone().multiply(new THREE.Color(0.86, 0.6, 0.58));
@@ -1425,6 +1462,7 @@ export class HumanModel {
     const ez = dirE.z * surfE - (eyeR - 0.003);
     const white = new THREE.Color('#e9e5de'), iris = new THREE.Color(IRIS[Math.floor(rnd() * IRIS.length)]), pupil = new THREE.Color('#060606');
     const eth = [0, 0.13, 0.2, 0.27, 0.36, 0.45, 0.5, 0.56, 0.75, 1.05, 1.45, 1.95, 2.5, Math.PI];
+    this.eyeVerts[0] = gSkin.nv;
     for (const sx of [1, -1]) {
       const cx = sx * eyeX;
       surf(gSkin, eth.length - 1, 14, (i, j, o) => {
@@ -1437,6 +1475,8 @@ export class HumanModel {
         else c.copy(white).multiplyScalar(t < 0.9 ? 1 : 0.8);
       }, headW, [1, 1]);
     }
+
+    this.eyeVerts[1] = gSkin.nv;
 
     // ears
     const earC = skin.clone().lerp(skinRed, 0.35);
@@ -1497,19 +1537,20 @@ export class HumanModel {
       const q = S.Q[b0 + A_HAND], wr = S.P[b0 + A_HAND];
       const A = new THREE.Vector3(0, 1, 0).applyQuaternion(q), T = new THREE.Vector3(0, 0, 1).applyQuaternion(q), Pn = new THREE.Vector3(s, 0, 0).applyQuaternion(q);
       const loc = (a: number, b: number, c: number, o: THREE.Vector3) => o.copy(wr).addScaledVector(A, a * hk).addScaledVector(T, b * hk).addScaledVector(Pn, c * hk);
-      for (const grip of [true, false]) {
-        const bone = b0 + (grip ? A_GRIP : A_OPEN);
+      for (const kind of ['grip', 'open', 'fist'] as const) {
+        const bone = kind === 'fist' ? FIST0 + si : b0 + (kind === 'grip' ? A_GRIP : A_OPEN);
         const wfn: WtFn = (i, j, p, w) => { w.add(bone, 1); };
         const colFn: ColFn = (i, j, p, c) => {
           const cside = sT1.subVectors(p, wr).dot(Pn);
           c.copy(skin).lerp(palmC, sstep(0.004 * hk, 0.012 * hk, cside));
         };
-        this.buildHand(g, loc, grip, wfn, colFn, hk);
+        this.buildHand(g, loc, kind, wfn, colFn, hk);
       }
     }
   }
 
-  private buildHand(g: Geo, loc: (a: number, b: number, c: number, o: THREE.Vector3) => THREE.Vector3, grip: boolean, wfn: WtFn, colFn: ColFn, hk: number) {
+  private buildHand(g: Geo, loc: (a: number, b: number, c: number, o: THREE.Vector3) => THREE.Vector3, kind: 'grip' | 'open' | 'fist', wfn: WtFn, colFn: ColFn, hk: number) {
+    const fist = kind === 'fist', grip = kind === 'grip';
     // palm: rounded box lofted wrist -> knuckles; local a = along fingers, b = toward thumb, c = palm side
     const PALM: readonly (readonly number[])[] = [
       [-0.014, 0.026, 0.0125, 0.013, 0.0],
@@ -1545,8 +1586,8 @@ export class HumanModel {
     const SPREAD_GRIP = [26, 4, -3, -9];
     const cN = new THREE.Vector3(0, 0, 1);
     for (let fi = 0; fi < 4; fi++) {
-      const f = F[fi], fl = grip ? FLEX_GRIP[fi] : FLEX_OPEN[fi];
-      const spread = (grip ? SPREAD_GRIP[fi] : f[6]) * Math.PI / 180;
+      const f = F[fi], fl = fist ? [84, 102, 62] : grip ? FLEX_GRIP[fi] : FLEX_OPEN[fi];
+      const spread = (fist ? 2 - 2 * fi : grip ? SPREAD_GRIP[fi] : f[6]) * Math.PI / 180;
       const d0 = new THREE.Vector3(Math.cos(spread), Math.sin(spread), 0);
       const axis = new THREE.Vector3().crossVectors(d0, cN).normalize();
       const pts: THREE.Vector3[] = [], rad: number[] = [];
@@ -1571,7 +1612,9 @@ export class HumanModel {
       tube(g, world, rad.map(r => r * hk), 6, loc(0, 0, 1, new THREE.Vector3()).sub(loc(0, 0, 0, new THREE.Vector3())), [1.08, 0.94], colFn, wfn);
     }
     // thumb
-    const tpts = grip
+    const tpts = fist
+      ? [[0.012, 0.016, 0.004], [0.028, 0.028, 0.012], [0.052, 0.036, 0.028], [0.068, 0.027, 0.041], [0.073, 0.012, 0.047], [0.073, -0.003, 0.047]]
+      : grip
       ? [[0.012, 0.016, 0.004], [0.022, 0.024, 0.009], [0.045, 0.040, 0.024], [0.062, 0.052, 0.032], [0.078, 0.062, 0.034], [0.094, 0.071, 0.033]]
       : [[0.012, 0.016, 0.002], [0.022, 0.025, 0.006], [0.042, 0.046, 0.016], [0.058, 0.060, 0.020], [0.074, 0.071, 0.021], [0.090, 0.080, 0.020]];
     const trad = [0.0125, 0.0125, 0.0112, 0.0102, 0.0094, 0.0088];

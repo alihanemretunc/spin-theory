@@ -47,6 +47,8 @@ Difficulty levels:
 
 Gamepads work too.
 
+Press **G** after a point you won to celebrate it (gamepad: Y).
+
 ## What's inside
 
 - **Career.** Create a player and climb the world ranking across Club, Regional, Contender, Star, Champions and Masters events, up to the World Circuit Finals.

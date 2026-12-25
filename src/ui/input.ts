@@ -16,6 +16,7 @@ export interface InputContext {
   onTimeout(): void;
   onCamera(): void;
   onHelp(): void;
+  onCelebrate?(): void;
   onSpinGuess?(k: number): void;
 }
 
@@ -44,6 +45,7 @@ export const GUIDED_KEYS: { keys: string[]; label: string }[] = [
   { keys: ['Hold'], label: 'for power: tap = control, long = hard' },
   { keys: ['↓', 'Right click'], label: 'soft return' },
   { keys: ['F'], label: 'smash. All special shots: Esc → Controls' },
+  { keys: ['G'], label: 'celebrate a point you won' },
 ];
 
 export const SERVE_KEYS: ServeSpin[] = ['back', 'top', 'side', 'sideBack', 'sideTop', 'noSpin'];
@@ -97,6 +99,7 @@ export class InputManager {
     if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); this.ctx.onPause(); return; }
     if (e.code === 'Tab') { e.preventDefault(); this.ctx.onCamera(); return; }
     if (e.code === 'KeyT') { this.ctx.onTimeout(); return; }
+    if (e.code === 'KeyG') { if (!e.repeat) this.ctx.onCelebrate?.(); return; }
     if (e.code === 'KeyH') { this.ctx.onHelp(); return; }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.inp.sprint = true;
     const digit = /^Digit([1-6])$/.exec(e.code);
@@ -200,6 +203,7 @@ export class InputManager {
         if (edge(12)) this.adjustAngle(3);
         if (edge(13)) this.adjustAngle(-3);
       }
+      if (mode === 'idle' && edge(3)) this.ctx.onCelebrate?.();
       if (edge(9)) this.ctx.onPause();
       if (edge(8)) this.ctx.onCamera();
       this.padPrev = pad.buttons.map(b => b.pressed);

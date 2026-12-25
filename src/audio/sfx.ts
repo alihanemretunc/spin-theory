@@ -1,11 +1,11 @@
 // Sound. The ball is real: recorded racket hits and bounces, layered by how hard the ball is struck, coloured by the
-// rubber and placed in an arena. Menus, crowd and music are generated with WebAudio.
+// rubber and placed in an arena. Menu clicks and the crowd are generated with WebAudio.
 
 import { CLIPS, ClipSet, bytesOf } from './clips';
 import type { RubberType } from '../engine/types';
 
-/** Length of the menu piece: 16 bars at 84 bpm, s. */
-const MENU_LOOP = 16 * 4 * 60 / 84;
+/** Loudness of the audience: barely there, well below the ball. */
+const CLAP_GAIN = 0.02;
 
 /** Where a sound happens on court (world x / z, metres). */
 export interface At { x: number; z: number }
@@ -21,9 +21,7 @@ const RUBBER_TONE: Record<RubberType, { rate: number; bright: number; click: num
 export class Sfx {
   ctx: AudioContext | null = null;
   master!: GainNode;
-  private music: { stop: () => void } | null = null;
   volume = 0.8;
-  musicVolume = 0.35;
   private noiseBuf: AudioBuffer | null = null;
   private clips: Partial<Record<ClipSet, AudioBuffer[]>> = {};
   private last: Partial<Record<ClipSet, number>> = {};
@@ -135,11 +133,34 @@ export class Sfx {
   }
   floor(speed: number, at: At = { x: 0, z: 0 }, level = 1) { this.ensure(); const k = Math.min(1, speed / 9); this.play('floor', level * (0.05 + 0.26 * k), at, { rate: 0.94, bright: 7500 }); }
   whoosh() { this.ensure(); this.noise(0.14, 0.05, 900, 0.7, 'bandpass', 0, 0.06); }
+  private claps: AudioBuffer | null = null;
+  /** Forty people clapping, each at an own pace and with own hands, heard from the court. Built once. */
+  private buildClaps(): AudioBuffer {
+    const ctx = this.ctx!, sr = ctx.sampleRate, n = Math.round(sr * 4.2), buf = ctx.createBuffer(2, n, sr), L = buf.getChannelData(0), R = buf.getChannelData(1);
+    for (let p = 0; p < 40; p++) {
+      const every = 0.2 + Math.random() * 0.12, f = 750 + Math.random() * 1100, near = 0.25 + Math.random() * 0.75, pan = Math.random(), stop = 2.2 + Math.random() * 1.9;
+      for (let t = 0.05 + Math.random() * 0.5; t < stop; t += every * (0.94 + Math.random() * 0.12)) {
+        const i0 = Math.round(t * sr), len = Math.round(sr * 0.045), amp = near * (0.7 + Math.random() * 0.5) * Math.min(1, (stop - t) / 0.7), w = 2 * Math.PI * f * (0.95 + Math.random() * 0.1) / sr;
+        let a1 = 0, a2 = 0; const r = 0.955, c1 = 2 * r * Math.cos(w), c2 = -r * r; // cupped palms: noise through a short resonance
+        for (let i = 0; i < len && i0 + i < n; i++) {
+          const x = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.006)), y = x + c1 * a1 + c2 * a2; a2 = a1; a1 = y;
+          L[i0 + i] += y * amp * (1 - pan * 0.7); R[i0 + i] += y * amp * (0.3 + pan * 0.7);
+        }
+      }
+    }
+    let e = 0; for (let i = 0; i < n; i++) e += L[i] * L[i] + R[i] * R[i];
+    const g = 0.1 / Math.sqrt(e / (2 * n)); for (let i = 0; i < n; i++) { L[i] *= g; R[i] *= g; }
+    return buf;
+  }
+  /** The audience claps, softly and far behind the ball. level 0..1 */
   applause(level: number) {
     this.ensure();
-    const n = Math.round(10 + level * 30);
-    for (let i = 0; i < n; i++) this.noise(0.05 + Math.random() * 0.05, 0.02 + level * 0.05 * Math.random(), 1500 + Math.random() * 2500, 2, 'bandpass', Math.random() * (0.6 + level * 1.4));
-    if (level > 0.6) this.noise(1.6, 0.06 * level, 700, 0.6, 'bandpass', 0, 0.15);
+    const ctx = this.ctx!, s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(), t = ctx.currentTime, len = 1.6 + 2.4 * level;
+    s.buffer = (this.claps ??= this.buildClaps()); s.playbackRate.value = 0.96 + Math.random() * 0.08;
+    f.type = 'lowpass'; f.frequency.value = 3200;
+    const top = CLAP_GAIN * (0.45 + 0.55 * level);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(top, t + 0.35); g.gain.setValueAtTime(top, t + len * 0.55); g.gain.linearRampToValueAtTime(0, t + len);
+    s.connect(f); f.connect(g); g.connect(this.court); s.start(t, Math.random() * 0.15); s.stop(t + len + 0.05);
   }
   ui(kind: 'move' | 'select' | 'back' | 'error' | 'level' = 'move') {
     this.ensure();
@@ -150,29 +171,6 @@ export class Sfx {
     if (kind === 'level') [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.16, 0.08, 'triangle', i * 0.09));
   }
 
-  /** Soft piano piece for the menus (score: tools/music/score.ts). The file starts and ends with half a second of
-   *  overlap, so the loop has no gap whatever the decoder does with the edges. */
-  startMusic() {
-    this.ensure();
-    if (this.music || !this.ctx || this.musicVolume <= 0) return;
-    const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; g.connect(this.master);
-    let src: AudioBufferSourceNode | null = null, stopped = false;
-    this.musicGain = g;
-    (this.tune ??= import('./menu.mp3?inline').then(x => ctx.decodeAudioData(bytesOf(x.default)))).then(buf => {
-      if (stopped) return;
-      src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = 0.5; src.loopEnd = 0.5 + MENU_LOOP; src.connect(g); src.start(0, 0.5);
-      g.gain.setTargetAtTime(this.musicVolume, ctx.currentTime, 0.7);
-    }).catch(e => { this.tune = null; console.warn('menu music could not be loaded', e); });
-    this.music = { stop: () => {
-      stopped = true; this.musicGain = null;
-      g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, 0.35);
-      window.setTimeout(() => { src?.stop(); g.disconnect(); }, 1800);
-    } };
-  }
-  private tune: Promise<AudioBuffer> | null = null;
-  private musicGain: GainNode | null = null;
-  setMusicVolume(v: number) { this.musicVolume = v; if (this.musicGain && this.ctx) this.musicGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1); }
-  stopMusic() { this.music?.stop(); this.music = null; }
 }
 
 export const sfx = new Sfx();

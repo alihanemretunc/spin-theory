@@ -45,6 +45,10 @@ export const RECEIVE: KF = { ...READY, hand: [0.1, 0.92, 0.47], drop: 0.16, lean
 /** Between points: standing at ease. */
 export const RELAX: KF = { hand: [0.27, 0.86, 0.12], tip: [0.05, -0.55, 0.8], face: [-1, 0, 0.1], pole: [0.35, 0, -1], hip: 0, chest: 0, drop: 0.04, lean: 5, shift: 0, free: [-0.27, 0.84, 0.1] };
 
+/** Point won: both fists up beside the face, chest out. The pumping is added live (motion.ts). */
+export const CHEER: KF = { hand: [0.35, 1.62, 0.27], tip: [0.12, 0.95, 0.2], face: [-0.7, 0, 0.7], pole: [0.45, -0.95, -0.3], hip: 0, chest: 0, drop: 0.05, lean: 2, shift: 0, free: [-0.27, 1.6, 0.3] };
+export const CHEER_FEET: [P2, P2] = [[-0.23, 0.07], [0.23, -0.07]];
+
 export const READY_FEET: [P2, P2] = [[-0.36, 0.06], [0.36, -0.07]];
 export const RELAX_FEET: [P2, P2] = [[-0.15, 0.02], [0.15, -0.02]];
 const FH_FEET: [P2, P2] = [[-0.33, 0.2], [0.33, -0.24]];

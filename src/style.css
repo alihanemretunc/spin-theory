@@ -434,6 +434,7 @@ table.confusion th { color: var(--dim); font-weight: 600; font-size: 12px; }
 .cue.hit, .cue.serve, .cue.ready, .cue.in, .cue.back { top: auto; bottom: 34px; transform: translate(-50%, 0) scale(1); }
 .cue.hit { color: var(--good); } .cue.serve { color: #e2e8f0; }
 .cue.ready { color: var(--good); font-size: 20px; padding: 4px 14px; }
+.cue.cheer { top: auto; bottom: 34px; transform: translate(-50%, 0) scale(1); font-size: 16px; padding: 4px 14px; color: #e2e8f0; opacity: 0.85; } .cue.cheer kbd { font-size: 15px; min-width: 22px; padding: 1px 6px; }
 .hud.guided .angle, .hud.guided .timing { display: none; }
 
 /* ---- shot power ---- */
@@ -466,3 +467,4 @@ table.confusion th { color: var(--dim); font-weight: 600; font-size: 12px; }
 .cue:not(.show) { transition: none; }
 .cue.home { color: #cbd5e1; font-size: 20px; }
 .drill-group { margin: 14px 0 8px; }
+.cheering .center-msg { opacity: 0; transition: opacity 0.15s; }

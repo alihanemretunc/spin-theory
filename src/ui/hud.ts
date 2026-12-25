@@ -2,6 +2,7 @@
 
 import { h, clear } from './dom';
 import { MatchEngine } from '../engine/match';
+import { CHEER_TIME } from '../engine/match';
 import { Cue, HumanController, HumanInput, POWER } from '../engine/human';
 import { onTable } from '../engine/stroke';
 import { SERVE_SPIN_LABEL, SERVE_LENGTH_LABEL, SERVE_STYLE_LABEL, STROKE_LABEL, RUBBER_TYPE_LABEL, StrokeType, ServeSpin } from '../engine/types';
@@ -174,6 +175,7 @@ export class Hud {
     this.updateSpin(s);
     this.updateServe(s);
     this.controls.classList.toggle('hidden', !s.showControls);
+    this.el.classList.toggle('cheering', s.m.athletes[0].still && s.m.time - s.m.athletes[0].cheerT < CHEER_TIME); // nothing in front of the face
     const guided = !!s.inp && s.inp.assists.mode !== 'pro';
     if (this.controlsMode !== String(guided)) { this.controlsMode = String(guided); this.fillControls(guided); this.el.classList.toggle('guided', guided); }
     this.updateCue(s, guided);
@@ -209,7 +211,7 @@ export class Hud {
       h('div', null, h('kbd', null, 'WASD'), ' move  ', h('kbd', null, 'Shift'), ' sprint  ', h('span', { class: 'ch-dim' }, 'mouse = aim')),
       ...STROKE_KEYS.map(k => h('div', null, h('kbd', null, k.key), ' ', k.label)),
       h('div', null, h('kbd', null, 'Wheel'), '/', h('kbd', null, 'Z'), h('kbd', null, 'X'), ' racket angle'));
-    this.controls.append(h('div', null, h('kbd', null, 'Tab'), ' camera  ', h('kbd', null, 'T'), ' timeout  ', h('kbd', null, 'Esc'), ' pause'));
+    this.controls.append(h('div', null, h('kbd', null, 'Tab'), ' camera  ', h('kbd', null, 'T'), ' timeout  ', guided ? '' : h('kbd', null, 'G'), guided ? '' : ' celebrate  ', h('kbd', null, 'Esc'), ' pause'));
   }
 
   /** Shot power: a bar at the bottom and, with the mouse, a ring around the pointer. */
@@ -240,13 +242,15 @@ export class Hud {
   private updateCue(s: HudState, guided: boolean) {
     const m = s.m, serving = guided && m.phase === 'serveWait' && m.score.server === 0;
     const cue = guided && s.hc ? s.hc.cue : null, c: Cue | 'serve' = serving ? 'serve' : cue === 'ready' ? null : cue; // once called, the power bar takes over
-    const home = !!s.hc?.cueHome, id = `${c ?? ''}${s.pointer ? 'm' : ''}${home ? 'h' : ''}`;
+    const lastPt = m.points[m.points.length - 1], cheer = !c && !m.opts.practice && !!s.hc && (m.phase === 'pointOver' || m.phase === 'prePoint' || m.phase === 'matchOver') && lastPt?.winner === 0 && m.athletes[0].cheered !== lastPt.idx;
+    const home = !!s.hc?.cueHome, id = `${cheer ? 'cheer' : c ?? ''}${s.pointer ? 'm' : ''}${home ? 'h' : ''}`;
     if (id === this.cueKey) return;
     this.cueKey = id;
     clear(this.cue);
     this.cue.className = `cue ${c ? 'show ' + c : ''} ${home ? 'home' : ''}`;
     const put = (keys: string[], text: string) => this.cue.append(...keys.map(k => h('kbd', null, k)), h('span', null, text));
-    if (c === 'left') put(['A'], home ? '◄ back to the middle' : '◄ go left');
+    if (cheer) { this.cue.className = 'cue show cheer'; put(['G'], 'celebrate'); }
+    else if (c === 'left') put(['A'], home ? '◄ back to the middle' : '◄ go left');
     else if (c === 'right') put(['D'], home ? 'back to the middle ►' : 'go right ►');
     else if (c === 'in') put(['W'], home ? '▲ back in position' : '▲ step in');
     else if (c === 'back') put(['S'], home ? '▼ back in position' : '▼ step back');

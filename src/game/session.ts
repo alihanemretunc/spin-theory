@@ -121,6 +121,7 @@ export class MatchSession {
         onPause: () => this.hooks.onPause?.(),
         onTimeout: () => this.requestTimeout(),
         onCamera: () => { this.camIdx = (this.camIdx + 1) % CAMS.length; this.view.opts.camera = CAMS[this.camIdx]; this.settings.camera = CAMS[this.camIdx]; },
+        onCelebrate: () => { this.m.celebrate(0); },
         onHelp: () => { this.settings.showControls = !this.settings.showControls; },
         onSpinGuess: this.hooks.onSpinGuess ? k => this.hooks.onSpinGuess!(k) : undefined,
       });
@@ -187,7 +188,7 @@ export class MatchSession {
         if (!this.cfg.practice) this.winProb.push(this.computeWinProb());
         const rec = e.rec;
         const level = clamp(0.25 + rec.shots.length * 0.07 + rec.pressure * 0.5, 0, 1);
-        if (!demo && !this.cfg.practice) sfx.applause(level * (rec.winner === 0 ? 1 : 0.6));
+        if (!demo && !this.cfg.practice) sfx.applause(level * (rec.winner === 0 ? 0.5 : 0.35));
         if (this.hud && !this.cfg.practice) {
           const sc = m.score;
           const who = rec.winner === 0 ? 'POINT' : `POINT ${m.athletes[1].profile.short}`;
@@ -218,6 +219,10 @@ export class MatchSession {
         }
         break;
       }
+      case 'celebrate':
+        if (!demo) sfx.applause(e.who === 0 ? 1 : 0.5);
+        if (e.who === 0 && this.endTimer > 0) this.endTimer = Math.max(this.endTimer, 3); // after match point: enjoy it first
+        break;
       case 'changeEnds': if (!demo) umpire.also('ends'); if (this.hud) this.hud.message('CHANGE OF ENDS', 'deciding game — 5 points reached', 'info', 2); break;
       case 'match': {
         const won = e.winner === 0;

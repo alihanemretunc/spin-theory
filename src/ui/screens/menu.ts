@@ -34,7 +34,7 @@ export function showTitle() {
     h('div', { class: 'logo' }, h('div', { class: 'logo-main' }, 'SPIN', h('span', null, 'THEORY')), h('div', { class: 'logo-sub' }, 'TABLE TENNIS · MEASURED')),
     h('div', { class: 'press' }, 'Press any key or click to start'),
     h('div', { class: 'title-foot' }, 'Physics-driven rallies · a rival who learns · your game in numbers'));
-  const go = () => { sfx.ensure(); sfx.ui('select'); sfx.startMusic(); showMainMenu(); };
+  const go = () => { sfx.ensure(); sfx.ui('select'); showMainMenu(); };
   el.addEventListener('click', go);
   screens.show({ el, onKey: () => { go(); return true; } });
 }
@@ -42,7 +42,6 @@ export function showTitle() {
 // ------------------------------------------------------------------ main menu
 
 export function showMainMenu() {
-  if (sfx.ctx) sfx.startMusic(); // also when coming back from a match
   app.startDemo();
   const c = save.career;
   const items = h('div', { class: 'menu-list' },
@@ -278,7 +277,6 @@ export function showSettings(back: () => void, inMatch = false) {
           h('div', { class: 'col-title' }, 'Audio & video'),
           row('Camera', segmented([{ value: 'behind', label: 'Player' }, { value: 'high', label: 'High' }, { value: 'broadcast', label: 'TV' }], s.camera, v => { s.camera = v; if (app.session && !app.session.cfg.demo) app.session.view.opts.camera = v; persist(); })),
           row('Sound volume', slider(0, 1, 0.05, s.volume, v => { s.volume = v; app.applySettings(); }, v => `${Math.round(v * 100)}%`)),
-          row('Music', slider(0, 1, 0.05, s.music, v => { s.music = v; app.applySettings(); if (v === 0) sfx.stopMusic(); else if (!inMatch) sfx.startMusic(); }, v => `${Math.round(v * 100)}%`)),
           row('Umpire voice', toggle(s.voice, v => { s.voice = v; app.applySettings(); })),
           row('Shadows', toggle(s.shadows, v => { s.shadows = v; app.applySettings(); }), 'turn off for more FPS on laptops'),
           h('div', { class: 'note' }, `Rendering at ~${Math.round(app.fps)} FPS.`),
@@ -305,7 +303,7 @@ export function showControls(back: () => void) {
         )),
         h('table', { class: 'ctable' }, h('tbody', null,
           head('Match'),
-          k('Tab', 'camera'), k('T', 'timeout (once per match): live analytics'), k('H', 'show / hide controls'), k('Esc', 'pause'),
+          k('Tab', 'camera'), k('G', 'celebrate a point you won: a fist pump, and the audience claps'), k('T', 'timeout (once per match): live analytics'), k('H', 'show / hide controls'), k('Esc', 'pause'),
           head('Pro (manual controls)'),
           k('W A S D', 'move freely'), k('Shift', 'sprint'), k('Mouse', 'exact aim, on the table or off it'),
           k('LMB', 'loop: hold for power, release to swing'), k('RMB Space', 'push · block'), k('R Q F E C', 'drive · flick · smash · chop · lob'), k('Wheel', 'racket angle: open against backspin, close against topspin'),

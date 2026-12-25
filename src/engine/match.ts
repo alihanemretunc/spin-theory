@@ -48,6 +48,7 @@ export type MatchEvent =
   | { type: 'point'; rec: PointRecord }
   | { type: 'game'; winner: PlayerIdx; games: [number, number]; history: [number, number][] }
   | { type: 'match'; winner: PlayerIdx }
+  | { type: 'celebrate'; who: PlayerIdx }
   | { type: 'changeEnds' };
 
 export interface Swing {
@@ -79,6 +80,8 @@ export class Athlete {
   help: { reach: number; floor: number; noise: number; speed: number } | null = null;
   /** render-only: no split steps or bouncing on the toes (human players move only when told to) */
   still = false;
+  /** when this player last celebrated a point (engine time) and which point it was */
+  cheerT = -99; cheered = -1;
   /** render-only: the stroke this player is preparing for the incoming ball (set by the controllers) */
   intent: StrokePlan | null = null;
   sprint = false;
@@ -105,7 +108,7 @@ export class Athlete {
     const f = this.profile.attrs.footwork / 100;
     return Math.min(4.3, (2.2 + 1.7 * f) * (this.sprint ? 1.18 : 1) * (this.help?.speed ?? 1) * (0.78 + 0.22 * this.stamina)); // nobody side-steps faster than about 4.3 m/s
   }
-  accel(): number { return (8 + 10 * (this.profile.attrs.footwork / 100)) * (this.help?.speed ?? 1); }
+  accel(): number { return Math.min(18, (8 + 10 * (this.profile.attrs.footwork / 100)) * (this.help?.speed ?? 1)); } // shoes only grip so much
   /**
    * Ready position. Everyone serves and receives close to the table; in the rally each style drifts to
    * its natural distance. Defenders only retreat fully after a defensive stroke (chop / lob).
@@ -170,6 +173,9 @@ export interface Controller {
   /** match events (for planning) */
   onEvent?(m: MatchEngine, me: Athlete, e: MatchEvent): void;
 }
+
+/** Length of the fist-pump celebration, s. */
+export const CHEER_TIME = 2;
 
 export type MatchPhase = 'prePoint' | 'serveWait' | 'toss' | 'rally' | 'pointOver' | 'matchOver';
 
@@ -370,7 +376,7 @@ export class MatchEngine {
 
     switch (this.phase) {
       case 'prePoint':
-        if (this.phaseT > 0.55) {
+        if (this.phaseT > 0.55 && this.time > this.holdUntil) {
           this.positionForServe();
           this.setPhase('serveWait');
           this.emit({ type: 'serveReady', who: this.score.server });
@@ -404,7 +410,8 @@ export class MatchEngine {
         const ev = stepBall(this.ball, dt);
         if (ev && (ev.kind === 'table' || ev.kind === 'floor')) { const sp = ev.kind === 'table' ? Math.abs(ev.vIn.y) : Math.abs(this.ball.v.y); if (sp > 0.35) this.emit({ type: 'after', surface: ev.kind, speed: sp }); }
         for (const a of this.athletes) if (a.swing && this.time > a.swing.tEnd) { a.lastSwing = a.swing; a.swing = null; }
-        if (this.phaseT > 1.5) this.finishPoint();
+        if (this.cheerNext >= 0 && this.phaseT > 0.4) { this.celebrate(this.cheerNext as PlayerIdx); this.cheerNext = -1; }
+        if (this.phaseT > 1.5 && this.time > this.holdUntil) this.finishPoint();
         break;
       }
       case 'matchOver':
@@ -655,6 +662,8 @@ export class MatchEngine {
       const info = this.score.awardPoint(winner);
       this.points.push(rec);
       this.emit({ type: 'point', rec });
+      // computer players show it now and then: after a long rally, a big point or a game
+      if (!this.athletes[winner].still && (rec.shots.length >= 8 || pressure > 0.6 || info.gameWon) && (rec.idx * 7 + rec.shots.length) % 3 !== 0) this.cheerNext = winner;
       if (info.gameWon) this.emit({ type: 'game', winner, games: [this.score.games[0], this.score.games[1]], history: this.score.history.map(h => [h[0], h[1]] as [number, number]) });
       if (info.changeEnds && !info.matchWon && !info.gameWon) this.emit({ type: 'changeEnds' });
       if (info.matchWon) this.emit({ type: 'match', winner });
@@ -663,6 +672,18 @@ export class MatchEngine {
       this.emit({ type: 'point', rec });
     }
     this.setPhase('pointOver');
+  }
+
+  private holdUntil = -1; private cheerNext = -1;
+  /** Celebrate the point just won (once per point). The next point waits until a person has finished. */
+  celebrate(who: PlayerIdx): boolean {
+    const a = this.athletes[who], last = this.points[this.points.length - 1];
+    if (this.opts.practice || this.letPending || !last || last.winner !== who || a.cheered === last.idx) return false;
+    if (this.phase !== 'pointOver' && this.phase !== 'prePoint' && this.phase !== 'matchOver') return false;
+    a.cheerT = this.time; a.cheered = last.idx;
+    if (a.still) this.holdUntil = this.time + CHEER_TIME + 0.15;
+    this.emit({ type: 'celebrate', who });
+    return true;
   }
 
   private finishPoint() {

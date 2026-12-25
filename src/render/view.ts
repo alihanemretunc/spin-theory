@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Arena } from './arena';
 import { CharacterView } from './character';
-import { MatchEngine, MatchEvent } from '../engine/match';
+import { MatchEngine, MatchEvent, CHEER_TIME } from '../engine/match';
 import { TABLE, SURFACE_Y, spinComponents } from '../engine/physics';
 import { clamp } from '../engine/math';
 import { AIM_LIMIT, onTable } from '../engine/stroke';
@@ -104,7 +104,9 @@ export class MatchView {
       this.root.add(r); this.rings.push({ mesh: r, t: 0 });
     }
     if (e.type === 'hit' && e.shot.stroke === 'smash') this.shake = 0.5;
+    if (e.type === 'celebrate') { this.arena.clap(e.who === 0 ? 1 : 0.6); this.arena.cheer(0.5); }
     if (e.type === 'point') {
+      this.arena.clap(0.45);
       const n = e.rec.shots.length;
       this.arena.cheer(clamp(0.3 + n * 0.08 + e.rec.pressure * 0.4, 0, 1));
     }
@@ -254,7 +256,13 @@ export class MatchView {
         look = new THREE.Vector3(px * 0.25 + clamp(b.x, -1, 1) * 0.06, 0.45, -0.6);
       }
     }
-    const k = 1 - Math.exp(-dt * (this.opts.camera === 'orbit' ? 2 : 4));
+    // celebrating: move in, so that the face can be seen
+    const cheer = this.m.time - me.cheerT, close = this.opts.camera !== 'orbit' && me.still && cheer > 0.05 && cheer < CHEER_TIME - 0.15;
+    if (close) {
+      const c = this.chars[0].motion.pose.chest;
+      pos.set(c.x + 1.25, 1.62, c.z + 2.5); look.set(c.x + 0.05, 1.3, c.z);
+    }
+    const k = 1 - Math.exp(-dt * (this.opts.camera === 'orbit' ? 2 : close ? 5.5 : 4));
     this.camPos.lerp(pos, k); this.camLook.lerp(look, k);
     const cam = this.arena.camera;
     cam.position.copy(this.camPos);

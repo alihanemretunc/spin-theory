@@ -223,6 +223,17 @@ export class Arena {
     mesh.count = keep.length;
     this.crowd = mesh;
     this.scene.add(mesh);
+    // people have heads, and hands to clap with
+    const tones = ['#f1c9a5', '#d9a679', '#b97f55', '#8a5a3a', '#5e3b26'], hairs = ['#17120f', '#2b1d14', '#4a3222', '#6b6460', '#1b1b22'];
+    const part = (g: THREE.BufferGeometry, n: number, col: (i: number) => string) => {
+      const q = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.9 }), Math.max(1, n)); q.count = n; q.frustumCulled = false;
+      for (let i = 0; i < n; i++) q.setColorAt(i, new THREE.Color(col(i)).multiplyScalar(0.75));
+      this.scene.add(q); return q;
+    };
+    const who = keep.map(() => [Math.floor(Math.random() * 5), Math.floor(Math.random() * 5)]);
+    this.crowdHeads = part(new THREE.SphereGeometry(0.105, 10, 8), keep.length, i => tones[who[i][0]]);
+    this.crowdHair = part(new THREE.SphereGeometry(0.112, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.52), keep.length, i => hairs[who[i][1]]);
+    this.crowdHands = part(new THREE.CapsuleGeometry(0.035, 0.2, 2, 6), keep.length * 2, i => tones[who[i >> 1][0]]);
   }
 
   private buildUmpire() {
@@ -241,20 +252,36 @@ export class Arena {
     this.scene.add(this.umpire);
   }
 
+  private crowdHeads: THREE.InstancedMesh | null = null; private crowdHair: THREE.InstancedMesh | null = null; private crowdHands: THREE.InstancedMesh | null = null;
+  private clapping = 0;
+  /** the audience claps for a few seconds (0..1 = how many join in) */
+  clap(level: number) { this.clapping = Math.max(this.clapping, level); }
   /** crowd reaction (0..1), decays over time */
   cheer(level: number) { this.crowdExcite = Math.max(this.crowdExcite, level); }
 
   update(time: number, dt: number) {
     if (this.crowd) {
       this.crowdExcite = Math.max(0, this.crowdExcite - dt * 0.45);
+      this.clapping = Math.max(0, this.clapping - dt * 0.3);
       const ex = this.crowdExcite;
       for (let i = 0; i < this.crowdBase.length; i++) {
         const b = this.crowdBase[i];
-        const jump = ex > 0.05 ? Math.max(0, Math.sin(time * 9 + b.ph * 3)) * ex * 0.22 : 0;
+        const jump = ex > 0.05 && b.ph % 1 < ex ? Math.max(0, Math.sin(time * (7 + b.ph * 0.5) + b.ph * 3)) * ex * 0.12 : 0;
         this.dummy.position.set(b.x, b.y + Math.sin(time * 1.3 + b.ph) * b.amp * 0.5 + jump, b.z);
         this.dummy.updateMatrix();
         this.crowd.setMatrixAt(i, this.dummy.matrix);
+        // heads look about a little; hands rest in the lap, or meet in front of the chest when clapping
+        const d = this.dummy, y = d.position.y, look = Math.atan2(-b.x, -b.z), fx = Math.sin(look), fz = Math.cos(look), nod = Math.sin(time * 0.6 + b.ph * 5) * 0.012;
+        d.position.set(b.x + fz * nod, y + 0.47, b.z - fx * nod); d.updateMatrix(); this.crowdHeads!.setMatrixAt(i, d.matrix);
+        d.position.x -= fx * 0.018; d.position.z -= fz * 0.018; d.position.y += 0.012; d.updateMatrix(); this.crowdHair!.setMatrixAt(i, d.matrix);
+        const on = (b.ph * 7.3) % 1 < this.clapping * 1.3 ? Math.min(1, this.clapping * 6) : 0, gap = on ? 0.035 + 0.1 * Math.abs(Math.sin(time * (9 + b.ph % 1 * 4) + b.ph * 4)) : 0.12;
+        for (const sd of [-1, 1]) {
+          d.position.set(b.x + fx * 0.24 + fz * gap * sd, y + (on ? 0.2 : -0.08), b.z + fz * 0.24 - fx * gap * sd);
+          d.rotation.set(on ? 0.5 : 1.2, look, 0, 'YXZ'); d.updateMatrix(); this.crowdHands!.setMatrixAt(i * 2 + (sd > 0 ? 1 : 0), d.matrix);
+        }
+        d.rotation.set(0, 0, 0);
       }
+      for (const q of [this.crowdHeads, this.crowdHair, this.crowdHands]) if (q) q.instanceMatrix.needsUpdate = true;
       this.crowd.instanceMatrix.needsUpdate = true;
     }
   }

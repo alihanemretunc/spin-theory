@@ -17,7 +17,6 @@ export interface Settings {
   spinVision: boolean;
   showLanding: boolean;
   volume: number;
-  music: number;
   voice: boolean;
   shadows: boolean;
   crowd: number;
@@ -31,13 +30,13 @@ export const ASSIST_PRESETS: Record<Exclude<AssistPreset, 'custom'>, { assists: 
 };
 
 /** Opponents hit a little softer on the guided settings, so there is time to think. */
-export const PACE: Record<ControlMode, number> = { easy: 0.35, normal: 0.65, pro: 1 };
+export const PACE: Record<ControlMode, number> = { easy: 0.3, normal: 0.65, pro: 1 };
 /** ... and make a beginner's mistakes from time to time. */
 export const GENTLE: Record<ControlMode, number> = { easy: 1, normal: 0.2, pro: 0 };
 
 export const defaultSettings = (): Settings => ({
   tempo: ASSIST_PRESETS.easy.tempo, preset: 'easy', assists: { ...ASSIST_PRESETS.easy.assists }, camera: 'behind', spinVision: true, showLanding: true,
-  volume: 0.8, music: 0.35, voice: true, shadows: true, crowd: 0.8, showControls: true,
+  volume: 0.8, voice: true, shadows: true, crowd: 0.8, showControls: true,
 });
 
 export interface DrillRecord { best: number; history: { t: number; score: number }[] }

@@ -25,7 +25,7 @@ class App {
     this.hudRoot = document.getElementById('hud-root')!;
     this.arena = new Arena(canvas, { shadows: save.settings.shadows, crowd: save.settings.crowd });
     window.addEventListener('resize', () => this.arena.resize());
-    sfx.volume = save.settings.volume; sfx.musicVolume = save.settings.music; this.setVoice();
+    sfx.volume = save.settings.volume; this.setVoice();
     requestAnimationFrame(t => this.frame(t));
   }
 
@@ -66,7 +66,6 @@ class App {
 
   startMatch(cfg: SessionConfig, hooks: SessionHooks): MatchSession {
     this.endSession();
-    sfx.stopMusic();
     this.session = new MatchSession(this.arena, cfg, save.settings, hooks, this.hudRoot);
     this.session.drawScreen();
     return this.session;
@@ -82,7 +81,7 @@ class App {
   applySettings() {
     const s = save.settings;
     this.arena.setShadows(s.shadows);
-    sfx.setVolume(s.volume); sfx.setMusicVolume(s.music); this.setVoice();
+    sfx.setVolume(s.volume); this.setVoice();
     if (this.session) { this.session.view.opts.spinVision = s.spinVision; this.session.view.opts.showLanding = s.showLanding; this.session.inp.assists = { ...(this.session.cfg.assists ?? s.assists) }; }
     persist();
   }

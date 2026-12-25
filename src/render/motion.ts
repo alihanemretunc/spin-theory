@@ -12,14 +12,14 @@
 //     long arm, which moves the feet, rather than cramping the arm.
 
 import * as THREE from 'three';
-import { Athlete, MatchEngine } from '../engine/match';
+import { Athlete, MatchEngine, CHEER_TIME } from '../engine/match';
 import { StrokeType, Wing } from '../engine/types';
 import { TABLE, PHYS, SURFACE_Y } from '../engine/physics';
 import { STROKES } from '../engine/stroke';
 import { SERVE_CONTACT_H } from '../engine/match';
 import { clamp, lerp, smooth } from '../engine/math';
 import type { HumanDims, HumanPose } from './human';
-import { KF, P2, READY, READY_FEET, RECEIVE, RELAX, RELAX_FEET, V, serveKF, strokeKF } from './technique';
+import { CHEER, CHEER_FEET, KF, P2, READY, READY_FEET, RECEIVE, RELAX, RELAX_FEET, V, serveKF, strokeKF } from './technique';
 
 export { STROKE_KF, strokeKF } from './technique';
 
@@ -149,7 +149,19 @@ export class Motion {
   /** racket pose (blade centre, handle direction, forehand-rubber normal) in world space */
   readonly racket = { center: v3(), tip: v3(), normal: v3() };
 
-  constructor(public dims: HumanDims, public hand: 1 | -1) {
+  // ---- what makes a body look alive
+  private acc = v3(); private lastVel = v3();     // smoothed acceleration of the body
+  private sway = { b: 0, bv: 0, l: 0, lv: 0 };     // the trunk follows the legs like a mass on a spring
+  private runW = 0; private arms = 0;             // running: 0..1, and the swing of the arms
+  private load = 0;                               // weight on the standing leg while the other one steps
+  private breathT = 0; private slump = 0;
+  private vary = [0, 0, 0]; private strokes = 0;  // no two strokes are exactly alike
+  private sig: number[];                          // personal habits: depth of the stance, lean, rhythm
+  /** 0..1 how far into the celebration the body is (the face follows it) */
+  cheerW = 0;
+
+  constructor(public dims: HumanDims, public hand: 1 | -1, private seed = 1) {
+    this.sig = [1, 2, 3, 4].map(i => this.rand(i));
     this.pose = {
       pelvis: v3(), chest: v3(), head: v3(), pelvisFwd: v3(), chestFwd: v3(), headFwd: v3(),
       shoulderL: v3(), elbowL: v3(), wristL: v3(), shoulderR: v3(), elbowR: v3(), wristR: v3(),
@@ -160,6 +172,8 @@ export class Motion {
     this.keyOf(RELAX, 'fh', this.cur);
   }
 
+  /** repeatable random number in -1..1 */
+  private rand(i: number) { const x = Math.sin((this.seed % 9973) * 12.9898 + i * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }
   private get s() { return this.dims.height / 1.78; }
   /** Stroke the body is showing right now (tests and the lesson read this). */
   get showing(): Wing | null { return this.plan?.wing ?? null; }
@@ -289,10 +303,17 @@ export class Motion {
     this.root.set(base.x + this.off.x, 0, base.z + this.off.z);
     if (dt > 1e-5) { const k = 1 - Math.exp(-dt * 25); this.rootVel.x += ((this.root.x - this.prevRoot.x) / dt - this.rootVel.x) * k; this.rootVel.z += ((this.root.z - this.prevRoot.z) / dt - this.rootVel.z) * k; }
     this.prevRoot.copy(this.root);
+    if (dt > 1e-5) {
+      const k = 1 - Math.exp(-dt * 16);
+      this.acc.x += ((this.rootVel.x - this.lastVel.x) / dt - this.acc.x) * k; this.acc.z += ((this.rootVel.z - this.lastVel.z) / dt - this.acc.z) * k;
+      this.lastVel.copy(this.rootVel);
+    }
+    const cheer = time - a.cheerT, cheering = cheer >= 0 && cheer < CHEER_TIME;
+    this.cheerW += ((cheering ? 1 : 0) - this.cheerW) * (1 - Math.exp(-dt * (cheering ? 9 : 5)));
 
     // ---- stance yaw follows the plan
     const yawT = pl ? (time >= pl.tPrep && time < pl.tEnd - 0.12 ? pl.yaw : 0) : this.yawHold;
-    { const w = 11, x = this.yaw - yawT, e = Math.exp(-w * dt), q = (this.yawV + w * x) * dt; this.yaw = yawT + (x + q) * e; this.yawV = (this.yawV - w * q) * e; }
+    { const w = this.cheerW > 0.03 ? 6.5 : 11, x = this.yaw - yawT, e = Math.exp(-w * dt), q = (this.yawV + w * x) * dt; this.yaw = yawT + (x + q) * e; this.yawV = (this.yawV - w * q) * e; }
 
     if (pl && time < pl.tc) this.aimContact(pl, a, time);
 
@@ -311,13 +332,48 @@ export class Motion {
     const speed = Math.hypot(this.rootVel.x, this.rootVel.z);
     this.walk += ((!alive && speed > 0.25 ? 1 : 0) - this.walk) * (1 - Math.exp(-dt * 6));
     const K = this.key; K.set(k);
-    const serving = m.server === a && m.phase !== 'rally';
-    const amp = this.calm * (a.still ? 0 : serving ? 0.15 : 1);
-    K[C.drop] += amp * 0.012 * Math.sin(time * 11 + a.idx * 2);
-    K[C.shift] += amp * 0.12 * Math.sin(time * 5.5 + a.idx * 2) + this.walk * 0.25 * Math.sin(time * 7);
-    K[C.lean] += clamp(-this.D2F(a.vel) * 1.2, -4, 5) * 0.6;
-    K[C.bend] += clamp((a.vel.x * this.R.x) * this.hand * 1.6, -6, 6);
+    const serving = m.server === a && m.phase !== 'rally', sg = this.sig;
+    const amp = this.calm * (a.still ? 0 : serving ? 0.15 : 1), bt = time * (1 + sg[2] * 0.1) + a.idx * 2;
+    // on the toes: never quite the same bounce twice
+    K[C.drop] += amp * 0.012 * Math.sin(bt * 11) * (0.75 + 0.35 * Math.sin(bt * 1.7));
+    K[C.shift] += amp * 0.12 * Math.sin(bt * 5.5) + this.walk * 0.25 * Math.sin(time * 7);
+    K[C.drop] += this.calm * 0.014 * sg[0]; K[C.lean] += this.calm * 2.5 * sg[1];
+    // slow drift of the weight: nobody stands like a statue
+    const idle = 1 - this.runW;
+    K[C.shift] += idle * (pl ? 0 : 0.05) * (Math.sin(time * 0.83 + sg[0] * 9) + 0.6 * Math.sin(time * 1.37 + sg[1] * 9));
+    // momentum: the trunk leans into a start, swings on when the feet brake, and settles
+    {
+      const v = this.W2D(this.rootVel, _a), g = this.W2D(this.acc, _b), w = this.sway;
+      const tb = clamp(v.x * 1.1 + g.x * 0.34, -8, 8), tl = clamp(v.z * 0.7 + g.z * 0.3, -6, 7);
+      for (let i = 0, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; i < n; i++) {
+        w.bv += ((tb - w.b) * 180 - w.bv * 15) * h; w.b += w.bv * h;
+        w.lv += ((tl - w.l) * 180 - w.lv * 15) * h; w.l += w.lv * h;
+      }
+      K[C.bend] += w.b; K[C.lean] += w.l;
+    }
+    // running: the hips rise as the feet come together, the arms swing against the legs
+    {
+      const f0 = this.feet[0], f1 = this.feet[1], wide = Math.hypot(f0.pos.x - f1.pos.x, f0.pos.z - f1.pos.z) / s;
+      this.runW += ((this.gaitOn ? 1 : 0) - this.runW) * (1 - Math.exp(-dt * 10));
+      this.arms += (Math.sin(this.gait * Math.PI * 2) * this.runW - this.arms) * (1 - Math.exp(-dt * 16));
+      this.load += ((f0.stepping ? 1 : 0) - (f1.stepping ? 1 : 0) - this.load) * (1 - Math.exp(-dt * 13));
+      K[C.drop] -= this.runW * 0.05 * (1 - clamp((wide - 0.25) / 0.45, 0, 1));
+      K[C.shift] += this.load * 0.24 * idle;
+      const q = this.arms * this.calm, open = this.runW * this.calm * clamp((wide - 0.3) / 0.5, 0, 1);
+      K[C.faz] += 16 * q; K[C.fel] += 9 * open + 3 * q; K[C.fr] += 0.06 * open;
+      K[C.az] -= 9 * q; K[C.el] += 4 * open; K[C.chest] += 5 * q; K[C.hip] -= 3 * q;
+    }
     if (this.walk > 0.01) { const sw = Math.sin(time * 7) * 9 * this.walk; K[C.az] += sw; K[C.faz] += sw; K[C.chest] += sw * 0.3; }
+    // a lost point shows for a moment
+    const lp = m.points[m.points.length - 1], lost = !a.still && !alive && !!lp && lp.winner !== a.idx;
+    this.slump += ((lost ? 1 : 0) - this.slump) * (1 - Math.exp(-dt * 3));
+    K[C.lean] += 7 * this.slump; K[C.drop] += 0.015 * this.slump;
+    if (this.cheerW > 0.01) {
+      // three pumps of the fists; knees and trunk go with them
+      const u = (cheer - 0.4) / 0.42, e = u > 0 && u < 3 ? Math.pow(0.5 - 0.5 * Math.cos(u * Math.PI * 2), 1.4) * (1 - 0.15 * Math.floor(u)) * this.cheerW : 0;
+      K[C.fel] -= 34 * e; K[C.fr] -= 0.06 * e; K[C.el] -= 22 * e; K[C.r] -= 0.04 * e;
+      K[C.drop] += 0.05 * e; K[C.lean] += 8 * e; K[C.chest] += 7 * e;
+    }
     const oa = m.athletes[1 - a.idx], opp = oa.swing ?? oa.lastSwing;
     if (opp && m.phase === 'rally' && opp.tContact !== this.hopKey && time > opp.tContact - 0.05 && time < opp.tContact + 0.1) { this.hopKey = opp.tContact; if (waiting && !a.still) this.hopT = time; }
     const th = time - this.hopT, sq = (x: number) => { const q = Math.sin(Math.PI * clamp(x, 0, 1)); return q * q; };
@@ -330,6 +386,10 @@ export class Motion {
     this.updateFeet(a, m, dt, time);
     const B = this.body;
     this.solveBody(K, this.yaw, this.root, B, dt);
+    // breathing: slow at rest, deeper and faster when tired
+    this.breathT += dt * (1.7 + 2.6 * (1 - a.stamina));
+    const air = Math.sin(this.breathT) * (0.0035 + 0.006 * (1 - a.stamina)) * s * (pl ? 0.3 : 1);
+    for (const q of [B.shR, B.shF]) { q.y += air; q.addScaledVector(B.cf, air * 0.5); }
     if (hop > 0) { for (const q of [B.pelvis, B.chest, B.shR, B.shF]) q.y += hop; }
     const P = this.pose;
     P.pelvis.copy(B.pelvis); P.chest.copy(B.chest); P.pelvisFwd.copy(B.pf); P.chestFwd.copy(B.cf);
@@ -370,12 +430,16 @@ export class Motion {
       return;
     }
     // no stroke to prepare: finish the current one, then settle
+    const cheering = time - a.cheerT < CHEER_TIME;
     if (old) {
-      if (old.committed && time < old.tEnd) return;
+      if (old.committed && time < (cheering ? old.tc + old.follow : old.tEnd)) return;
       this.plan = null; this.idleKey = '';
     }
     const live = m.phase === 'serveWait' || m.phase === 'toss' || m.phase === 'rally';
-    if (serverNow && m.phase === 'serveWait') {
+    if (cheering) {
+      this.settle('cheer', CHEER, 'fh', 0.38, time);
+      this.yawHold = a.side === 1 ? 142 * this.hand : 18; // toward the bench and the camera, the far player across the table
+    } else if (serverNow && m.phase === 'serveWait') {
       const st = serveKF(a.serveStyle);
       this.settle('hold:' + a.serveStyle, st.hold, st.wing, 0.55, time);
       this.yawHold = st.yaw;
@@ -400,12 +464,19 @@ export class Motion {
 
   /** Lay out the curves of a stroke, starting from the pose and speed the body has now. */
   private start(p: Plan, now: number) {
+    const same = this.plan?.key === p.key && this.plan.committed === false; // the same stroke, better timed
     this.plan = p; this.idleKey = '';
     const kb = this.keyOf(p.back, p.wing, new Float64Array(C.N)), kc = this.keyOf(p.contact, p.wing, new Float64Array(C.N)), kf = this.keyOf(p.finish, p.wing, new Float64Array(C.N));
     const kr = this.keyOf(READY, 'fh', new Float64Array(C.N));
     // little time (a fast counter): shorten the backswing instead of rushing a full one
     const room = p.tc - p.fwd - now, amp = p.kind === 'serve' ? 1 : clamp(0.35 + room / 0.42, 0.45, 1);
     if (amp < 1) for (let c = 0; c < C.N; c++) kb[c] = lerp(lerp(kr[c], kc[c], 0.35), kb[c], amp);
+    // a person never repeats a stroke exactly: backswing and finish differ a little, the contact does not
+    if (p.kind === 'stroke') {
+      if (!same) { this.strokes++; this.vary = [0, 1, 2].map(i => this.rand(this.strokes * 3 + i + 10)); }
+      const kb1 = 1 + 0.07 * this.vary[0] + 0.05 * this.sig[3], kf1 = 1 + 0.09 * this.vary[1] + 0.05 * this.sig[2];
+      for (let c = 0; c < C.N; c++) if (c < C.px || c > C.dev) { kb[c] = kc[c] + (kb[c] - kc[c]) * kb1; kf[c] = kc[c] + (kf[c] - kc[c]) * kf1; }
+    }
     const tb = p.tc - p.fwd, wait = p.kind === 'stroke' && p.tPrep - now > 0.12;
     for (let c = 0; c < C.N; c++) {
       const cv = this.curves[c];
@@ -586,7 +657,7 @@ export class Motion {
       w.lerp(under, smooth(this.toss));
     }
     this.clear(w, 0.055 * this.s, B, P);
-    const pole = this.S2W(-0.75, -0.62, -0.3, B.psi, this.poleV);
+    const pole = this.S2W(lerp(-0.75, -0.42, this.cheerW), lerp(-0.62, -0.95, this.cheerW), -0.3, B.psi, this.poleV);
     this.elbowClear(1, sh, w, pole, B, el, wr, dt);
     const f = _a.subVectors(wr, el).normalize();
     // relaxed hand: in line with the forearm, palm toward the body
@@ -599,6 +670,7 @@ export class Motion {
       h.lerp(dir, q).normalize(); palm.lerp(UP, q);
     }
     palm.addScaledVector(h, -palm.dot(h)).normalize();
+    if (R) P.fistL = this.cheerW > 0.2; else P.fistR = this.cheerW > 0.2;
   }
 
   /** Swing the elbow outward just enough that the upper arm and forearm clear the trunk. */
@@ -676,6 +748,8 @@ export class Motion {
     const want = _q;
     const lock = pl && Math.abs(time - pl.tc) < 0.12;
     if (lock) want.copy(pl.ball);
+    else if (this.cheerW > 0.3) this.S2W(0, 0, 3, this.yaw, want).add(P.head).setY(1.62);
+    else if (this.slump > 0.25) this.S2W(0.2, 0, 1.6, this.yaw, want).add(P.head).setY(0.5);
     else if (m.ballVisible && m.phase !== 'pointOver') want.set(m.ball.p.x, Math.max(m.ball.p.y, 0.5), m.ball.p.z);
     else want.copy(m.athletes[1 - a.idx].pos as never as THREE.Vector3).setY(1.25);
     if (!this.lookInit) { this.lookAt.copy(want); this.lookInit = true; }
@@ -694,6 +768,8 @@ export class Motion {
   private legs(P: HumanPose, B: Body, heel: number, dt: number) {
     const d = this.dims, R = this.hand === 1;
     const pr = _b0.crossVectors(B.pf, UP).normalize();
+    // knees open with the stance; with the feet together they point straight ahead
+    const open = 0.3 * clamp((Math.hypot(this.feet[0].pos.x - this.feet[1].pos.x, this.feet[0].pos.z - this.feet[1].pos.z) / this.s - 0.18) / 0.45, 0.1, 1);
     for (let i = 0; i < 2; i++) {
       const f = this.feet[i], racketSide = i === 1, right = racketSide === R;
       const hip = right ? P.hipR : P.hipL, knee = right ? P.kneeR : P.kneeL, ankle = right ? P.ankleR : P.ankleL, toe = right ? P.toeR : P.toeL;
@@ -707,7 +783,7 @@ export class Motion {
       if (put(ang) > 0) { let lo = ang, hi = 1.25; for (let it = 0; it < 7; it++) { const mid = (lo + hi) / 2; if (put(mid) > 0) lo = mid; else hi = mid; } put(ang = hi); } // a stretched leg comes up on its toes
       toe.set(toeX, f.pos.y + 0.014 * d.height, toeZ);
       // knees track over the toes, a little outward
-      const out = _h.copy(ff).addScaledVector(pr, (right ? 1 : -1) * 0.28).addScaledVector(UP, 0.12);
+      const out = _h.copy(ff).addScaledVector(pr, (right ? 1 : -1) * open).addScaledVector(UP, 0.12);
       const ax = _c.subVectors(ankle, hip); let dist = ax.length(); ax.normalize();
       dist = Math.min(dist, leg);
       const aa = (d.thigh ** 2 - d.shin ** 2 + dist * dist) / (2 * dist), hh = Math.sqrt(Math.max(0, d.thigh ** 2 - aa * aa));
@@ -727,13 +803,24 @@ export class Motion {
 
   /** Running rhythm. Sideways it is the side-step of table tennis: the trailing foot closes in, a tiny hop, the
    *  leading foot opens wide, never crossing. Forward and back the feet alternate. */
-  private gait = 0; private gaitOn = false;
-  private gaitInfo = { T: 0.3, side: true, lead: 1, dx: 0, dz: 0, sp: 0 };
+  private gait = 0; private gaitOn = false; private gaitKind = -1;
+  private gaitInfo = { T: 0.3, side: true, lead: 1, dx: 0, dz: 0, sp: 0, acc: 0 };
   private runFeet(dt: number, live: boolean, vx: number, vz: number, sp: number, fy: number[]) {
     const g = this.gaitInfo, w = this.W2D(_a.set(vx / sp, 0, vz / sp), _b);
-    g.side = Math.abs(w.x) > 0.5; g.lead = w.x > 0 ? 1 : 0; g.dx = vx / sp; g.dz = vz / sp; g.sp = sp;
+    g.side = Math.abs(w.x) > (this.gaitOn && g.side ? 0.42 : 0.55); g.lead = w.x > 0 ? 1 : 0; g.dx = vx / sp; g.dz = vz / sp; g.sp = sp;
     g.T = live ? clamp(0.4 - sp * 0.042, 0.22, 0.36) : clamp(0.78 - sp * 0.13, 0.42, 0.68);
-    if (!this.gaitOn) { this.gaitOn = true; this.gait = 0.97; } // the trailing foot pushes off and closes in first
+    g.acc = clamp(this.acc.x * g.dx + this.acc.z * g.dz, -14, 14);
+    const kind = g.side ? g.lead : 2;
+    if (!this.gaitOn || kind !== this.gaitKind) {
+      // start, or a new direction: which foot can go? A foot in the air carries on. With the feet together the leading
+      // one steps out (the other pushes); from a wide stance the trailing one closes first.
+      const along = (f: Foot) => (f.pos.x - this.root.x) * g.dx + (f.pos.z - this.root.z) * g.dz;
+      const first = g.side ? g.lead : 1, a0 = g.side ? 0.36 : 0.5, L = this.feet[first], T = this.feet[1 - first];
+      if (L.stepping) this.gait = a0 + 0.48 * clamp(L.t / L.dur, 0, 1);
+      else if (T.stepping) this.gait = 0.48 * clamp(T.t / T.dur, 0, 1);
+      else this.gait = (g.side ? along(L) - along(T) < 0.56 * this.s : along(L) < along(T)) ? a0 - 0.002 : 0.998;
+      this.gaitOn = true; this.gaitKind = kind;
+    }
     const was = this.gait; this.gait = (was + dt / g.T) % 1;
     const passed = (p: number) => was <= this.gait ? was < p && p <= this.gait : p > was || p <= this.gait;
     for (let i = 0; i < 2; i++) {
@@ -749,14 +836,17 @@ export class Motion {
   }
   /** Touch-down of a running step: ahead of the body by half of the way it travels while the foot is planted. */
   private runLanding(i: number, left: number, out: THREE.Vector3): THREE.Vector3 {
-    const g = this.gaitInfo, s = this.s, ahead = g.sp * (left + g.T * 0.26);
+    const g = this.gaitInfo, s = this.s, ahead = clamp(g.sp + g.acc * (left + 0.05) * 0.7, 0.2, 4.6) * (left + g.T * 0.26); // where the body will be, still speeding up or braking
     const wide = g.side ? (i === g.lead ? 0.38 : 0.27) : 0.17, o = rotY((i ? 1 : -1) * wide * s, 0, (i ? -0.04 : 0.04) * s, this.yaw * 0.5, _a);
     this.L2W(o.x, 0, o.z, this.root, out);
     out.x += g.dx * ahead; out.z += g.dz * ahead;
     // feet never cross: stay on the own side of the other foot
     const n = this.feet[1 - i], q = n.stepping ? n.to : n.pos, sgn = (i ? 1 : -1) * this.hand;
-    const gap = ((out.x - q.x) * this.R.x + (out.z - q.z) * this.R.z) * sgn - 0.16 * s;
+    const gap = ((out.x - q.x) * this.R.x + (out.z - q.z) * this.R.z) * sgn - (g.side ? 0.26 : 0.16) * s;
     if (gap < 0) { out.x -= this.R.x * gap * sgn; out.z -= this.R.z * gap * sgn; }
+    // nor do they fly further apart than a comfortable lunge
+    const far = Math.hypot(out.x - q.x, out.z - q.z), max = (g.side ? 1.02 : 0.95) * s;
+    if (far > max) { out.x = q.x + (out.x - q.x) * max / far; out.z = q.z + (out.z - q.z) * max / far; }
     return out;
   }
 
@@ -764,7 +854,8 @@ export class Motion {
     const s = this.s, pl = this.plan;
     const live = m.phase === 'serveWait' || m.phase === 'toss' || m.phase === 'rally';
     let set = live ? READY_FEET : RELAX_FEET, yaw = this.yaw;
-    if (pl && time >= pl.tPrep && time < pl.tEnd - 0.15) { set = pl.feet; yaw = pl.yaw; }
+    if (time - a.cheerT < CHEER_TIME && !pl) set = CHEER_FEET;
+    else if (pl && time >= pl.tPrep && time < pl.tEnd - 0.15) { set = pl.feet; yaw = pl.yaw; }
     else if (m.server === a && m.phase === 'serveWait') { const st = serveKF(a.serveStyle); set = st.feet; yaw = this.yawHold; }
     const vx = this.rootVel.x, vz = this.rootVel.z, sp = Math.hypot(vx, vz);
     const des: THREE.Vector3[] = [], fy: number[] = [];
