@@ -11,7 +11,7 @@ import { MatchView, CameraMode } from '../render/view';
 import { Hud } from '../ui/hud';
 import { InputManager } from '../ui/input';
 import { sfx } from '../audio/sfx';
-import { Settings } from './state';
+import { PACE, Settings } from './state';
 import { computeStats, MatchStats } from './analytics';
 import { clamp } from '../engine/math';
 
@@ -83,7 +83,7 @@ export class MatchSession {
       this.m = new MatchEngine(cfg.me, cfg.opp, cfg.meController ?? a, this.ai, { format: cfg.format, seed: cfg.seed, practice: cfg.practice, firstServer: cfg.firstServer });
     } else {
       this.hc = new HumanController(this.inp);
-      this.ai = cfg.oppController ?? new AIController({ level: cfg.aiLevel, brain: cfg.brain, seed: cfg.seed + 7 });
+      this.ai = cfg.oppController ?? new AIController({ level: cfg.aiLevel, brain: cfg.brain, seed: cfg.seed + 7, pace: PACE[this.inp.assists.mode] });
       this.m = new MatchEngine(cfg.me, cfg.opp, cfg.meController ?? this.hc, this.ai, { format: cfg.format, seed: cfg.seed, practice: cfg.practice, firstServer: cfg.firstServer });
     }
     this.camIdx = Math.max(0, CAMS.indexOf(settings.camera));
@@ -147,9 +147,10 @@ export class MatchSession {
           this.lastOppStroke = { stroke: sh.stroke, rubber: r.name };
         }
         if (e.who === 0 && this.hud && sh.stroke !== 'serve') {
+          const guided = this.inp.assists.mode !== 'pro';
           const ph = sh.phase === 'rising' ? 'Early' : sh.phase === 'peak' ? 'Top of bounce' : 'Late';
           const q = Math.round(sh.quality * 100);
-          this.hud.shotFeedback(`${STROKE_LABEL[sh.stroke]} · ${sh.wing === 'fh' ? 'FH' : 'BH'}`, `${ph} · contact ${q}% · ${sh.speed.toFixed(1)} m/s`, sh.quality > 0.55);
+          this.hud.shotFeedback(`${STROKE_LABEL[sh.stroke]} · ${sh.wing === 'fh' ? 'FH' : 'BH'}`, guided ? `${Math.round(sh.speed * 3.6)} km/h` : `${ph} · contact ${q}% · ${sh.speed.toFixed(1)} m/s`, sh.quality > 0.55);
         }
         break;
       }
@@ -157,7 +158,7 @@ export class MatchSession {
       case 'bounce': sfx.bounce(e.speed * vol); if (e.edge && this.hud) this.hud.message('EDGE!', '', 'info', 1); break;
       case 'net': if (!demo) sfx.net(); break;
       case 'floor': if (!demo) sfx.floor(e.speed); break;
-      case 'whiff': if (this.hud && e.who === 0) this.hud.shotFeedback('Missed', 'swing timing or position', false); break;
+      case 'whiff': if (this.hud && e.who === 0) this.hud.shotFeedback('Missed', this.inp.assists.mode === 'pro' ? 'swing timing or position' : 'just out of reach', false); break;
       case 'let': if (this.hud) { this.hud.message('LET', 'the serve touched the net — replay', 'info', 1.6); if (this.settings.voice) sfx.call('Let'); } break;
       case 'point': {
         if (!this.cfg.practice) this.winProb.push(this.computeWinProb());
@@ -253,7 +254,14 @@ export class MatchSession {
     this.m.update(dt);
     this.hooks.onUpdate?.(dt);
     const showRet = !this.cfg.demo && (this.m.phase === 'rally' || ((this.m.phase === 'serveWait' || this.m.phase === 'toss') && this.m.score.server === 0));
-    this.view.update(this.time, dt, showRet);
+    const guided = this.inp.assists.mode !== 'pro';
+    if (this.hc) {
+      const called = this.hc.shot ?? null, serving = this.m.phase === 'serveWait' && this.m.score.server === 0;
+      const show = guided && showRet && (serving || this.m.lastHitter !== 0);
+      const lit = called ? called.lane : this.input?.pointer ? this.hc.laneFromAim() : null;
+      this.view.setLanes(show, lit, !!called, dtReal);
+    }
+    this.view.update(this.time, dt, showRet && !guided);
     this.arena.update(this.time, dt);
     if (this.hud) {
       this.hud.update({

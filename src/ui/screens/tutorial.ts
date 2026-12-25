@@ -16,14 +16,14 @@ export function startTutorial(back: () => void = showMainMenu) {
     { me, opp: npcProfile(STORY.coach), format: { bestOf: 1, pointsPerGame: 11 }, seed: 4242, aiLevel: 1, title: 'Learn to Play', practice: true,
       oppController: new FeederController(), firstServer: 1,
       // a forgiving set-up for the lesson, whatever the saved settings are
-      tempo: 0.62, assists: { guide: true, timing: true, read: 'full' } },
+      tempo: 0.6, assists: { mode: 'easy', guide: true, timing: true, read: 'full', autoReturn: false, recover: true } },
     () => { const finished = !!run?.done; if (finished) { save.tutorialDone = true; persist(); } showTutorialEnd(finished, back); },
     undefined,
     { onEvent: e => run?.onEvent(e), onUpdate: dt => run?.update(dt) },
   );
   run = new TutorialRun(session);
   (session as unknown as { tutorial: TutorialRun }).tutorial = run; // test hook
-  session.hud?.message('Learn to Play', 'Coach Henrik feeds the balls — take your time', 'big', 2.4);
+  session.hud?.message('Learn to Play', 'Coach Henrik feeds the balls. Take your time', 'big', 2.4);
 }
 
 function showTutorialEnd(finished: boolean, back: () => void) {

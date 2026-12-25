@@ -350,6 +350,7 @@ export interface ShotInput {
   quality: number;             // contact quality 0..1
   pressure: number;            // 0..1
   fatigue: number;             // 0..1
+  steady?: number;             // scales the landing scatter (control assist), default 1
 }
 
 export interface ShotOutcome {
@@ -434,7 +435,7 @@ export function executeShot(h: HitterInfo, ball: BallState, inp: ShotInput, rng:
   const pressureF = 1 + clamp(inp.pressure, 0, 1) * (0.5 - 0.45 * (a.mental / 100));
   // sigma = landing scatter in metres (1 sd)
   const sigma = def.noise * skillF * diff * (1 + 0.6 * pw * pw) * fatigueF * pressureF
-    * (1 + 0.8 * (1 - q)) * (1 + 1.2 * (1 - suit)) / (rub.control * h.blade.control);
+    * (1 + 0.8 * (1 - q)) * (1 + 1.2 * (1 - suit)) / (rub.control * h.blade.control) * (inp.steady ?? 1);
 
   const phaseSens = phase === 'rising' ? 1.2 : phase === 'falling' ? 0.85 : 1;
   const sens = def.sens * rub.sens * phaseSens;

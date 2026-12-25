@@ -422,3 +422,16 @@ table.confusion th { color: var(--dim); font-weight: 600; font-size: 12px; }
 .tut-keys kbd { margin-right: 2px; }
 .menu-list .btn.hl { border-left: 3px solid #fbbf24; }
 @media (max-width: 760px) { .tut-panel { width: auto; right: 18px; top: 96px; } }
+
+/* ---- the one thing to do now (Easy / Normal) ---- */
+.cue { position: absolute; left: 50%; top: 60%; transform: translate(-50%, -50%) scale(0.92); display: flex; align-items: center; gap: 8px; padding: 8px 18px; border-radius: 999px;
+  background: rgba(5, 8, 16, 0.78); font-size: 24px; font-weight: 700; letter-spacing: 0.02em; opacity: 0; transition: opacity 0.1s, transform 0.12s; white-space: nowrap; }
+.cue.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.cue kbd { font-size: 20px; min-width: 30px; padding: 3px 8px; text-align: center; }
+.cue.left, .cue.right { font-size: 30px; padding: 12px 24px; } .cue.left kbd, .cue.right kbd { font-size: 26px; }
+.cue.left { left: 27%; color: var(--warn); } .cue.right { left: 73%; color: var(--warn); }
+.cue.in, .cue.back { color: var(--warn); }
+.cue.hit, .cue.serve, .cue.ready, .cue.in, .cue.back { top: auto; bottom: 34px; transform: translate(-50%, 0) scale(1); }
+.cue.hit { color: var(--good); } .cue.serve { color: #e2e8f0; }
+.cue.ready { color: var(--good); font-size: 20px; padding: 4px 14px; }
+.hud.guided .angle, .hud.guided .timing { display: none; }

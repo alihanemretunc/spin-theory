@@ -1,7 +1,8 @@
 // Keyboard, mouse and gamepad -> HumanInput. Context-sensitive: the same keys select serves
-// while you are serving and play strokes during the rally.
+// while you are serving and play strokes during the rally. On Easy and Normal the arrow keys (or a click on a side
+// of the table) say where to hit and the game picks the stroke; Pro has a key per stroke and exact mouse aim.
 
-import { HumanInput } from '../engine/human';
+import { HumanInput, Lane } from '../engine/human';
 import { ServeSpin, StrokeType, SERVE_STYLES } from '../engine/types';
 import { TABLE } from '../engine/physics';
 import { clamp } from '../engine/math';
@@ -34,6 +35,15 @@ const KEY_STROKE: Record<string, { stroke: StrokeType; power: number }> = {
   KeyE: { stroke: 'chop', power: 0.5 }, KeyC: { stroke: 'lob', power: 0.6 }, Space: { stroke: 'block', power: 0.4 },
 };
 
+/** Easy / Normal: one key per side of the table. */
+const LANE_KEY: Record<string, Lane> = { ArrowLeft: -1, ArrowUp: 0, ArrowRight: 1 };
+export const GUIDED_KEYS: { keys: string[]; label: string }[] = [
+  { keys: ['A', 'D'], label: 'run to the ball' },
+  { keys: ['←', '↑', '→'], label: 'hit left · middle · right' },
+  { keys: ['↓'], label: 'soft, safe return' },
+  { keys: ['Mouse'], label: 'or click a side of the table' },
+];
+
 export const SERVE_KEYS: ServeSpin[] = ['back', 'top', 'side', 'sideBack', 'sideTop', 'noSpin'];
 
 export class InputManager {
@@ -46,6 +56,8 @@ export class InputManager {
   private usingPad = false;
   private disposers: (() => void)[] = [];
   enabled = true;
+  /** true once the mouse has been used to aim (shows the zone under the pointer) */
+  pointer = false;
 
   constructor(public el: HTMLElement, public inp: HumanInput, public ctx: InputContext) {
     const on = <K extends keyof WindowEventMap>(t: EventTarget, type: K, fn: (e: WindowEventMap[K]) => void, opts?: AddEventListenerOptions) => {
@@ -55,16 +67,19 @@ export class InputManager {
     on(window, 'keydown', e => this.keyDown(e));
     on(window, 'keyup', e => { this.keys.delete(e.code); if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.inp.sprint = false; });
     on(window, 'blur', () => { this.keys.clear(); this.charging = null; });
-    on(el, 'mousemove', e => { this.usingPad = false; this.ndc.x = (e.clientX / window.innerWidth) * 2 - 1; this.ndc.y = -(e.clientY / window.innerHeight) * 2 + 1; });
+    on(el, 'mousemove', e => { this.usingPad = false; this.pointer = true; this.ndc.x = (e.clientX / window.innerWidth) * 2 - 1; this.ndc.y = -(e.clientY / window.innerHeight) * 2 + 1; });
     on(el, 'mousedown', e => this.mouseDown(e));
     on(window, 'mouseup', e => this.mouseUp(e));
     on(el, 'contextmenu', e => e.preventDefault());
     on(el, 'wheel', e => { if (!this.enabled) return; this.adjustAngle(e.deltaY < 0 ? 2 : -2); e.preventDefault(); }, { passive: false });
   }
 
+  private get guided() { return this.inp.assists.mode !== 'pro'; }
+  private lane(): Lane { const x = this.inp.aim.x; return x < -0.25 ? -1 : x > 0.25 ? 1 : 0; }
+
   dispose() { this.disposers.forEach(d => d()); }
 
-  private adjustAngle(d: number) { this.inp.openDeg = clamp(this.inp.openDeg + d, -24, 24); }
+  private adjustAngle(d: number) { if (this.guided) return; this.inp.openDeg = clamp(this.inp.openDeg + d, -24, 24); }
 
   private keyDown(e: KeyboardEvent) {
     if (!this.enabled) return;
@@ -82,10 +97,20 @@ export class InputManager {
       if (e.code === 'KeyZ') { this.inp.serveLength = this.inp.serveLength === 'long' ? 'half' : 'short'; return; }
       if (e.code === 'KeyX') { this.inp.serveLength = this.inp.serveLength === 'short' ? 'half' : 'long'; return; }
       if (e.code === 'KeyV') { this.inp.serveStyle = SERVE_STYLES[(SERVE_STYLES.indexOf(this.inp.serveStyle) + 1) % SERVE_STYLES.length]; return; }
-      if (e.code === 'Space') { e.preventDefault(); this.inp.queue.push({ kind: 'serve' }); return; }
+      if (e.code === 'Space') { e.preventDefault(); this.inp.queue.push({ kind: 'serve', lane: 0 }); return; }
+      if (this.guided && e.code in LANE_KEY) { e.preventDefault(); this.pointer = false; this.inp.queue.push({ kind: 'serve', lane: LANE_KEY[e.code] }); }
       return;
     }
     if (digit && this.ctx.onSpinGuess) { this.ctx.onSpinGuess(+digit[1]); return; }
+    if (this.guided) {
+      if (e.code.startsWith('Arrow')) { e.preventDefault(); this.pointer = false; }
+      if (mode !== 'rally') return;
+      if (e.code in LANE_KEY) this.inp.queue.push({ kind: 'hit', lane: LANE_KEY[e.code] });
+      else if (e.code === 'ArrowDown') this.inp.queue.push({ kind: 'hit', lane: null, soft: true });
+      else if (e.code === 'Space') { e.preventDefault(); this.inp.queue.push({ kind: 'hit', lane: null }); }
+      else if (KEY_STROKE[e.code]) this.inp.queue.push({ kind: 'hit', lane: null, stroke: KEY_STROKE[e.code].stroke });
+      return;
+    }
     if (e.code === 'KeyZ') { this.adjustAngle(-3); return; }
     if (e.code === 'KeyX') { this.adjustAngle(3); return; }
     const ks = KEY_STROKE[e.code];
@@ -95,8 +120,9 @@ export class InputManager {
   private mouseDown(e: MouseEvent) {
     if (!this.enabled) return;
     const mode = this.ctx.mode();
-    if (mode === 'serve') { if (e.button === 0) this.inp.queue.push({ kind: 'serve' }); return; }
+    if (mode === 'serve') { if (e.button === 0) this.inp.queue.push({ kind: 'serve', lane: this.lane() }); return; }
     if (mode !== 'rally' && mode !== 'idle') return;
+    if (this.guided) { if (mode === 'rally' && (e.button === 0 || e.button === 2)) this.inp.queue.push({ kind: 'hit', lane: this.lane(), soft: e.button === 2 }); return; }
     if (e.button === 0) this.charging = { t0: performance.now() };
     if (e.button === 2 && mode === 'rally') this.inp.queue.push({ kind: 'stroke', stroke: 'push', power: 0.5 });
   }
@@ -112,8 +138,9 @@ export class InputManager {
   update(dt: number) {
     if (!this.enabled) { this.inp.moveX = 0; this.inp.moveY = 0; return; }
     const k = this.keys;
-    let mx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-    let my = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
+    const arrows = !this.guided; // on Easy / Normal the arrows aim
+    let mx = (k.has('KeyD') || (arrows && k.has('ArrowRight')) ? 1 : 0) - (k.has('KeyA') || (arrows && k.has('ArrowLeft')) ? 1 : 0);
+    let my = (k.has('KeyW') || (arrows && k.has('ArrowUp')) ? 1 : 0) - (k.has('KeyS') || (arrows && k.has('ArrowDown')) ? 1 : 0);
     if (this.charging) this.chargeLevel = clamp(0.35 + (performance.now() - this.charging.t0) / 1000 * 1.3, 0.35, 1);
 
     // gamepad (standard mapping)
@@ -131,12 +158,20 @@ export class InputManager {
       const edge = (i: number) => pressed(i) && !this.padPrev[i];
       const mode = this.ctx.mode();
       this.inp.sprint = pressed(7) || k.has('ShiftLeft') || k.has('ShiftRight');
+      const stick: Lane = rx < -0.35 ? -1 : rx > 0.35 ? 1 : 0;
       if (mode === 'serve') {
-        if (edge(0)) this.inp.queue.push({ kind: 'serve' });
+        if (edge(0)) this.inp.queue.push({ kind: 'serve', lane: stick });
         if (edge(14)) this.inp.serveSpin = SERVE_KEYS[(SERVE_KEYS.indexOf(this.inp.serveSpin) + 5) % 6];
         if (edge(15)) this.inp.serveSpin = SERVE_KEYS[(SERVE_KEYS.indexOf(this.inp.serveSpin) + 1) % 6];
         if (edge(12)) this.inp.serveLength = this.inp.serveLength === 'short' ? 'half' : 'long';
         if (edge(13)) this.inp.serveLength = this.inp.serveLength === 'long' ? 'half' : 'short';
+      } else if (mode === 'rally' && this.guided) {
+        // A = hit (right stick or d-pad chooses the side), X = soft return
+        if (edge(0)) this.inp.queue.push({ kind: 'hit', lane: rx ? stick : null });
+        if (edge(2)) this.inp.queue.push({ kind: 'hit', lane: null, soft: true });
+        if (edge(14)) this.inp.queue.push({ kind: 'hit', lane: -1 });
+        if (edge(12)) this.inp.queue.push({ kind: 'hit', lane: 0 });
+        if (edge(15)) this.inp.queue.push({ kind: 'hit', lane: 1 });
       } else if (mode === 'rally') {
         if (pressed(0) && !this.padPrev[0]) this.charging = { t0: performance.now() };
         if (!pressed(0) && this.padPrev[0] && this.charging) { this.inp.queue.push({ kind: 'stroke', stroke: 'loop', power: this.chargeLevel }); this.charging = null; this.chargeLevel = 0; }

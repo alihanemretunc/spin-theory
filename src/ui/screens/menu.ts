@@ -42,7 +42,7 @@ export function showMainMenu() {
   app.startDemo();
   const c = save.career;
   const items = h('div', { class: 'menu-list' },
-    btn('Learn to Play', () => startTutorial(), { sub: save.tutorialDone ? 'Replay the guided lesson: movement, strokes and serving' : 'New here? A guided 3-minute lesson with the ball-machine coach', cls: save.tutorialDone ? 'big' : 'big hl' }),
+    btn('Learn to Play', () => startTutorial(), { sub: save.tutorialDone ? 'Replay the two-minute lesson' : 'New here? Two minutes with the ball-machine coach', cls: save.tutorialDone ? 'big' : 'big hl' }),
     btn(c ? 'Continue Career' : 'Career', () => showCareer(), { sub: c ? `${c.player.name} · Season ${c.season}, week ${c.week % 52 + 1}` : 'From club player to world No. 1 — and a rival who studies you', cls: 'big' }),
     btn('Quick Match', () => showQuickMatch(), { sub: 'Pick an opponent, format and difficulty', cls: 'big' }),
     btn('Training Center', () => showTraining(), { sub: 'Drills with scores, charts and a ball-machine coach', cls: 'big' }),
@@ -128,7 +128,7 @@ export function showQuickMatch() {
     save.career ? row('You play as', h('div', { class: 'note' }, `${save.career.player.name} (career profile, overall ${overall(save.career.player.attrs)})`)) :
       row('Your level', slider(25, 90, 1, level, v => { level = v; renderDetail(); }, v => `${v} · ${v < 40 ? 'club' : v < 60 ? 'league' : v < 75 ? 'national' : 'pro'}`)),
     save.career ? null : row('Your style', segmented((['looper', 'allround', 'hitter', 'penhold', 'chopper', 'blocker'] as StyleId[]).map(s => ({ value: s, label: STYLE_INFO[s].name.split(' ').slice(-1)[0] })), style, v => { style = v; renderDetail(); })),
-    row('Assists', presetSelector()),
+    row('Difficulty', presetSelector()),
   );
 
   const start = () => {
@@ -170,7 +170,7 @@ function presetSelector(): HTMLElement {
     } else desc.textContent = 'Your own mix (see Settings).';
     persist();
   };
-  wrap.append(segmented<AssistPreset>([{ value: 'rookie', label: 'Rookie' }, { value: 'club', label: 'Club' }, { value: 'pro', label: 'Pro' }, { value: 'custom', label: 'Custom' }], save.settings.preset, set), desc);
+  wrap.append(segmented<AssistPreset>([{ value: 'easy', label: 'Easy' }, { value: 'normal', label: 'Normal' }, { value: 'pro', label: 'Pro' }, ...(save.settings.preset === 'custom' ? [{ value: 'custom' as const, label: 'Custom' }] : [])], save.settings.preset, set), desc);
   desc.textContent = save.settings.preset !== 'custom' ? ASSIST_PRESETS[save.settings.preset].desc : 'Your own mix (see Settings).';
   return wrap;
 }
@@ -255,10 +255,12 @@ export function showSettings(back: () => void, inMatch = false) {
       h('div', { class: 'panel-head' }, h('h1', null, 'Settings'), btn('Done', () => { persist(); back(); }, { cls: 'primary', hotkey: 'Esc' })),
       h('div', { class: 'settings-grid' },
         h('div', null,
-          h('div', { class: 'col-title' }, 'Gameplay & assists'),
-          row('Preset', presetSelector()),
-          row('Footwork guide', toggle(s.assists.guide, v => { s.assists.guide = v; apply(); }), 'shows on the floor where to stand for the next ball — you still move yourself'),
-          row('Timing assist', toggle(s.assists.timing, v => { s.assists.timing = v; apply(); }), 'press early — the swing fires at the best moment'),
+          h('div', { class: 'col-title' }, 'Gameplay'),
+          row('Difficulty', presetSelector()),
+          row('Automatic soft return', toggle(s.assists.autoReturn, v => { s.assists.autoReturn = v; apply(); }), 'Easy: if you are in place but press nothing, the ball still goes back gently'),
+          row('Recover after your shot', toggle(s.assists.recover, v => { s.assists.recover = v; apply(); }), 'after you hit, the player steps back to the ready position. Running to the ball is always up to you'),
+          row('Footwork ring', toggle(s.assists.guide, v => { s.assists.guide = v; apply(); }), 'shows on the floor where to stand for the next ball'),
+          row('Timing assist (Pro)', toggle(s.assists.timing, v => { s.assists.timing = v; apply(); }), 'press early and the swing fires at the best moment'),
           row('Spin reading', segmented([{ value: 'full', label: 'Exact' }, { value: 'read', label: 'Estimated' }, { value: 'pro', label: 'Pro (none)' }], s.assists.read, v => { s.assists.read = v; apply(); }),
             'Estimated = your Receive attribute decides the error; Pro = read the stroke and set the racket angle yourself'),
           row('Game speed', slider(0.5, 1, 0.02, s.tempo, v => { s.tempo = v; apply(); }, v => `${Math.round(v * 100)}%`), '100% = real ball speed'),
@@ -282,26 +284,29 @@ export function showSettings(back: () => void, inMatch = false) {
 
 export function showControls(back: () => void) {
   const k = (keys: string, what: string) => h('tr', null, h('td', null, ...keys.split(' ').map(x => h('kbd', null, x))), h('td', null, what));
+  const head = (t: string) => h('tr', null, h('th', { colspan: 2 }, t));
   const el = h('div', { class: 'screen overlay' },
     h('div', { class: 'panel' },
       h('div', { class: 'panel-head' }, h('h1', null, 'Controls'), btn('Back', back, { cls: 'primary', hotkey: 'Esc' })),
       h('div', { class: 'controls-grid' },
         h('table', { class: 'ctable' }, h('tbody', null,
-          h('tr', null, h('th', { colspan: 2 }, 'Movement & aim')),
-          k('W A S D', 'move — you always move yourself (the footwork guide shows where to go)'), k('Shift', 'sprint (costs stamina)'), k('Mouse', 'aim on the opponent\'s half'),
-          h('tr', null, h('th', { colspan: 2 }, 'Strokes')),
-          k('LMB', 'loop — hold to charge power, release to swing'), k('RMB', 'push (vs backspin, short balls)'), k('Space', 'block (vs fast topspin)'),
-          k('R', 'drive / counter-hit'), k('Q', 'flick (attack a short ball over the table)'), k('F', 'smash (high balls)'), k('E', 'chop (defence from far back)'), k('C', 'lob / fish'),
-          k('Wheel Z X', 'racket angle: open (up) vs backspin, close (down) vs topspin'),
+          head('Easy and Normal'),
+          k('A D', 'run to the ball: you stop at the right spot by yourself'), k('← ↑ →', 'hit to the left, middle or right of the table'), k('↓', 'soft, safe return'),
+          k('Click', 'the same with the mouse: click a side of the table (right click = soft)'), k('Space', 'hit to the open side'),
+          h('tr', null, h('td', null, ''), h('td', null, 'Press any time after your opponent hits. The earlier you press, the harder you hit.')),
+          k('W S', 'step in / step back'), k('R Q F E C', 'if you want a certain stroke: drive, flick, smash, chop, lob'),
+          head('Serving'),
+          k('← ↑ →', 'serve to that side (or click, or Space)'), k('1 2 3 4 5 6', 'spin: back · top · side · side-back · side-top · no-spin'), k('Z X', 'shorter / longer'), k('V', 'technique: forehand pendulum · reverse pendulum · backhand · tomahawk'),
         )),
         h('table', { class: 'ctable' }, h('tbody', null,
-          h('tr', null, h('th', { colspan: 2 }, 'Serving')),
-          k('1 2 3 4 5 6', 'spin: back · top · side · side-back · side-top · no-spin'), k('Z X', 'shorter / longer'), k('V', 'technique: forehand pendulum · reverse pendulum · backhand · tomahawk'), k('A D', 'walk along the end line to choose where you serve from'), k('LMB Space', 'toss, then strike (timing assist strikes for you)'),
-          h('tr', null, h('th', { colspan: 2 }, 'Match')),
-          k('Tab', 'camera'), k('T', 'timeout (once per match) — live analytics'), k('H', 'show / hide controls'), k('Esc', 'pause'),
-          h('tr', null, h('th', { colspan: 2 }, 'Gamepad')),
-          h('tr', null, h('td', null, 'Sticks'), h('td', null, 'move / aim')), h('tr', null, h('td', null, 'A X B Y'), h('td', null, 'loop (hold) · push · block · smash')),
-          h('tr', null, h('td', null, 'LB RB LT RT'), h('td', null, 'flick · drive · chop · sprint')),
+          head('Match'),
+          k('Tab', 'camera'), k('T', 'timeout (once per match): live analytics'), k('H', 'show / hide controls'), k('Esc', 'pause'),
+          head('Pro (manual controls)'),
+          k('W A S D', 'move freely'), k('Shift', 'sprint'), k('Mouse', 'exact aim'),
+          k('LMB', 'loop: hold for power, release to swing'), k('RMB Space', 'push · block'), k('R Q F E C', 'drive · flick · smash · chop · lob'), k('Wheel', 'racket angle: open against backspin, close against topspin'),
+          head('Gamepad'),
+          h('tr', null, h('td', null, 'Easy / Normal'), h('td', null, 'left stick move · A hit (right stick = side) · X soft · d-pad = side')),
+          h('tr', null, h('td', null, 'Pro'), h('td', null, 'sticks move / aim · A X B Y loop, push, block, smash · LB RB LT RT flick, drive, chop, sprint')),
         )),
       )));
   screens.show({ el, onBack: back });

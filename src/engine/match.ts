@@ -53,6 +53,9 @@ export interface Swing {
   manualOpen: number;
 }
 
+/** A stroke being prepared: what, when and where the ball will be met, and where the body will stand. */
+export interface StrokePlan { stroke: StrokeType; wing: Wing; tContact: number; ball: V3; body: { x: number; z: number } | null }
+
 /** What a player believes about the spin of the incoming ball *at contact* (after its bounce).
  *  errTop/errSide are the reading errors; zero = the player assumes no spin at all (Pro mode). */
 export interface SpinRead { errTop: number; errSide: number; sigma: number; zero: boolean; top: number; side: number; actualTop: number; actualSide: number }
@@ -66,6 +69,10 @@ export class Athlete {
   moveTarget: { x: number; z: number } | null = null;
   /** render-only hint for the footwork guide: where this player should stand for the next ball */
   guideSpot: { x: number; z: number; wing: Wing | null } | null = null;
+  /** help for a human player (Easy / Normal controls): extra reach, a floor under contact quality, steadier shots */
+  help: { reach: number; floor: number; noise: number } | null = null;
+  /** render-only: the stroke this player is preparing for the incoming ball (set by the controllers) */
+  intent: StrokePlan | null = null;
   sprint = false;
   stamina = 1;
   swing: Swing | null = null;
@@ -252,7 +259,7 @@ export class MatchEngine {
     this.lastHitter = null;
     this.curShots = [];
     this.pendingAward = null;
-    for (const a of this.athletes) { a.swing = null; a.read = null; a.serveChoice = null; a.holdingBall = false; a.moveTarget = null; a.guideSpot = null; }
+    for (const a of this.athletes) { a.swing = null; a.read = null; a.serveChoice = null; a.holdingBall = false; a.moveTarget = null; a.guideSpot = null; a.intent = null; }
   }
 
   private positionForServe() {
@@ -443,6 +450,7 @@ export class MatchEngine {
     const sw = a.swing;
     if (!sw || sw.contactDone || this.time < sw.tContact) return;
     sw.contactDone = true;
+    a.intent = null;
     a.cooldownUntil = this.time + STROKES[sw.stroke].recover;
     a.stamina = clamp(a.stamina - 0.006 - 0.012 * sw.power * (1.3 - a.profile.attrs.stamina / 100), 0, 1);
 
@@ -476,8 +484,9 @@ export class MatchEngine {
 
     if (this.phase !== 'rally') return;
     const loc = a.toLocal(this.ball.p);
-    const reachBonus = (a.profile.attrs.footwork - 50) / 500;
-    const q = this.mayHit(a) ? contactQuality(loc, sw.wing, sw.stroke, reachBonus) : -1;
+    const reachBonus = (a.profile.attrs.footwork - 50) / 500 + (a.help?.reach ?? 0);
+    let q = this.mayHit(a) ? contactQuality(loc, sw.wing, sw.stroke, reachBonus) : -1;
+    if (a.help && q >= 0) q = Math.max(q, a.help.floor);
     if (q < 0.06) {
       this.emit({ type: 'whiff', who: a.idx });
       return;
@@ -491,7 +500,7 @@ export class MatchEngine {
     const vin = Math.hypot(incoming.v.x, incoming.v.y, incoming.v.z);
     const out = executeShot(a.hitter, incoming, {
       stroke: sw.stroke, wing: sw.wing, power: sw.power, target: sw.target, manualOpen: sw.manualOpen,
-      perceivedTop, perceivedSide, quality: q, pressure: this.score.pressure(), fatigue: 1 - a.stamina,
+      perceivedTop, perceivedSide, quality: q, pressure: this.score.pressure(), fatigue: 1 - a.stamina, steady: a.help?.noise,
     }, this.rng);
     this.ball.v = out.v; this.ball.w = out.w;
     sw.hit = true;
@@ -660,7 +669,7 @@ export class MatchEngine {
     this.bouncesSinceHit = 0; this.bouncedOn = null; this.crossedLowAt = null; this.netStopped = false;
     this.pendingAward = null;
     this.pointStart = this.time;
-    for (const a of this.athletes) { a.swing = null; a.holdingBall = false; }
+    for (const a of this.athletes) { a.swing = null; a.holdingBall = false; a.intent = null; }
     this.setPhase('rally');
     const c = spinComponents(b.w, b.v);
     const rec: ShotRecord = { who: from, n: 0, stroke: 'drive', wing: 'fh', power: 0.5, speed: Math.hypot(b.v.x, b.v.y, b.v.z), top: c.top, side: c.side,

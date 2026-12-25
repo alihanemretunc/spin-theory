@@ -24,30 +24,26 @@ Every push to `main` runs the tests and redeploys the browser version (see `.git
 
 ## Controls
 
-New to the game? **Learn to Play** on the main menu is a three-minute guided lesson: moving, forehand, backhand, footwork, the push and the serve.
+New to the game? **Learn to Play** on the main menu takes about two minutes.
 
-| Action | Key |
+Easy and Normal come down to two decisions per ball, and a prompt on the screen tells you which one is next:
+
+| Decision | Key |
 |---|---|
-| Move / sprint | WASD / Shift. You always move yourself; the footwork guide ring shows where to stand. |
-| Aim | Mouse: where the ball should land on the far half |
-| Loop | Left mouse button. Hold for more power. |
-| Push | Right mouse button |
-| Block | Space |
-| Drive / counter | R |
-| Flick | Q |
-| Smash | F |
-| Chop | E |
-| Lob / fish | C |
-| Racket angle (open / close) | Mouse wheel, or Z / X |
-| Serve | Choose the technique with V (forehand pendulum, reverse pendulum, backhand, tomahawk), spin with 1–6 and length with Z / X. A / D choose where you stand. Press Space or click to toss, then again to strike. |
+| Run to the ball | A / D. You run to the right spot and stop there. (W / S step in and back.) |
+| Hit | ← ↑ → sends the ball left, middle or right. Or click a side of the table. |
+| Play it safe | ↓ (or right click) for a soft return |
+| Serve | ← ↑ → or click. Optional: spin 1–6, length Z / X, technique V. |
 | Camera / timeout / pause | Tab / T / Esc |
 
-Gamepads work too.
+Press any time after your opponent hits; the game chooses the stroke and times the swing. The earlier you press, the harder you hit.
 
-Settings has three assist levels:
-- **Rookie:** footwork guide on the floor, auto-timing, exact spin read, 60% speed.
-- **Club:** you read the spin yourself (with some uncertainty); footwork guide and timing assist on. 72% speed.
-- **Pro:** your feet, your timing and your racket angle; spin is read only from the opponent's stroke. Real speed.
+Difficulty levels:
+- **Easy** (default): slower ball (62%), softer opponents, a large margin for error, and a soft return if you are in place but press nothing.
+- **Normal**: the same keys, a faster ball (72%) and less help.
+- **Pro**: everything by hand at real speed. WASD moves, the mouse aims exactly, and each stroke has its key (left button loop, right button push, Space block, R drive, Q flick, F smash, E chop, C lob). You set the timing and the racket angle (mouse wheel).
+
+Gamepads work too.
 
 ## What's inside
 
@@ -69,10 +65,10 @@ Settings has three assist levels:
   - ITTF Olympic and World Championship history
   - Legends
 - **Players that move like players.** Each player is a skinned human model in a club shirt and below-the-knee shorts, animated by a procedural technique system instead of canned clips:
-  - Stance, backswing, contact and follow-through keyframes for every stroke, tuned to published biomechanics (hip and shoulder turn, knee bend, racket height and face angle) and national-federation coaching material.
-  - Planted feet with side-step footwork, step-ins for short balls, lunges for wide balls and a split step as the opponent strikes.
-  - The racket is placed on the ball at the exact contact moment; the head stays still through the hit; the free arm balances.
-  - Four serve techniques with their own stances, and a legal toss from a flat palm.
+  - The topspins are modelled frame by frame on Ma Long's training footage: the long relaxed arm that drops past the back knee, the deep load, contact well in front, the racket finishing above the forehead. The other strokes and the serves follow coaching manuals and published biomechanics.
+  - Hips, shoulders, arm and wrist follow each other like a kinetic chain, and the racket is fastest at the moment it meets the ball.
+  - Body physics: the elbow, forearm and wrist stay within human range, and arms and racket cannot pass through the body or the table.
+  - Planted feet with side-steps, step-ins for short balls and a split step as the opponent strikes.
 - **Post-match analytics.** Win-probability timeline, serve and receive splits, rally-length distribution, landing heatmaps and spin-read error.
 
 ## Tests
@@ -81,12 +77,10 @@ Settings has three assist levels:
 npx vitest run
 ```
 
-87 tests cover:
-- physics
-- stroke solving
-- rules and match flow
-- career logic
-- AI-vs-AI balance across playing styles and ratings
-- the player model (rig, clothing coverage, triangle budget) and the motion system (racket meets the ball, feet stay planted, no broken joints)
+91 tests cover:
+- physics, stroke solving, rules and match flow
+- career logic, and AI-vs-AI balance across playing styles and ratings
+- the player model and motion: the racket meets the ball, feet stay planted, no arm inside the body (measured on the real skinned surface), joints within human range
+- difficulty: simulated beginners with human reaction times play whole matches on Easy and Normal, and one completes the lesson
 
-`npm run build` writes the desktop build to `dist/`.
+`npm run test` needs about half a minute. `npm run build` writes the desktop build to `dist/`.

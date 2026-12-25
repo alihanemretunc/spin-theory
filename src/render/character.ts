@@ -6,12 +6,8 @@ import { Athlete, MatchEngine } from '../engine/match';
 import { AthleteProfile } from '../engine/types';
 import { hash } from '../engine/profiles';
 import { HumanModel } from './human';
-import { Motion } from './motion';
+import { BLADE_FROM_GRIP, Motion } from './motion';
 
-/** Handle centre (inside the fist) to blade centre along the racket axis, m. */
-const BLADE_FROM_GRIP = 0.125;
-/** Must match the grip angle the human model uses for its closed hand. */
-const GRIP_ANGLE = 40 * Math.PI / 180;
 const BUILD: Record<string, number> = { looper: 0.6, allround: 0.5, hitter: 0.55, penhold: 0.4, chopper: 0.45, blocker: 0.5 };
 
 export class CharacterView {
@@ -58,12 +54,9 @@ export class CharacterView {
     this.motion.update(a, m, time);
     const P = this.motion.pose, r = this.motion.racket;
     const side = a.profile.hand === 1 ? 'R' : 'L';
-    const hd = side === 'R' ? P.handDirR : P.handDirL, wr = side === 'R' ? P.wristR : P.wristL;
-    // The hand holds the racket at an angle to the knuckles (shakehand grip). Turn the hand so the held
-    // racket lies along the motion's racket axis, and shift the wrist so the blade centre stays where the
-    // motion put it (on the ball at contact). Two corrections converge to well under a millimetre.
-    // the model's handle axis is the knuckle direction turned toward the thumb (about the palm normal)
-    hd.copy(r.tip).applyAxisAngle(r.normal, side === 'R' ? GRIP_ANGLE : -GRIP_ANGLE).normalize();
+    const wr = side === 'R' ? P.wristR : P.wristL;
+    // The motion already gives valid hand and racket directions. The model's shoulder glides a little with
+    // the arm, so shift the wrist until the held blade is exactly where the motion put it (on the ball at contact).
     for (let it = 0; it < 2; it++) {
       this.model.setPose(P);
       this.model.getGripTransform(side, this.gp, this.gq);

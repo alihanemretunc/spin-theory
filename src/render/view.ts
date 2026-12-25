@@ -20,6 +20,9 @@ export class MatchView {
   private trailCols: THREE.Color[] = [];
   reticle: THREE.Group;
   landing: THREE.Mesh;
+  /** Easy / Normal: the three zones of the far half */
+  private lanes: THREE.Mesh[] = [];
+  private laneLit = [0, 0, 0];
   /** footwork guide: a floor ring where the human should stand for the next ball */
   guide: THREE.Mesh;
   private guideMat: THREE.MeshBasicMaterial;
@@ -68,6 +71,12 @@ export class MatchView {
     this.reticle.add(ring, dot);
     this.reticle.position.set(0, TABLE.H + 0.002, -1);
     this.root.add(this.reticle);
+
+    for (let i = 0; i < 3; i++) {
+      const w = TABLE.W / 3 - 0.03, mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.16), new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0, depthWrite: false }));
+      mesh.rotation.x = -Math.PI / 2; mesh.position.set((i - 1) * TABLE.W / 3, TABLE.H + 0.0015, -0.74); mesh.visible = false;
+      this.lanes.push(mesh); this.root.add(mesh);
+    }
 
     this.landing = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.045, 24), new THREE.MeshBasicMaterial({ color: '#fbbf24', transparent: true, opacity: 0.85, depthWrite: false }));
     this.landing.rotation.x = -Math.PI / 2;
@@ -130,6 +139,17 @@ export class MatchView {
   setFloorTarget(p: { x: number; z: number } | null) {
     this.floorTarget.visible = !!p;
     if (p) this.floorTarget.position.set(p.x, 0.007, p.z);
+  }
+
+  /** Light up the zones the player can hit to; `lit` = the chosen or pointed-at one. */
+  setLanes(show: boolean, lit: -1 | 0 | 1 | null, chosen: boolean, dt: number) {
+    for (let i = 0; i < 3; i++) {
+      const on = lit !== null && i === lit + 1, want = !show ? 0 : on ? (chosen ? 0.6 : 0.34) : 0.13;
+      this.laneLit[i] += (want - this.laneLit[i]) * (1 - Math.exp(-dt * 16));
+      const mat = this.lanes[i].material as THREE.MeshBasicMaterial;
+      mat.opacity = this.laneLit[i]; mat.color.set(on && chosen ? '#4ade80' : '#22d3ee');
+      this.lanes[i].visible = this.laneLit[i] > 0.01;
+    }
   }
 
   update(time: number, dt: number, showReticle: boolean) {
@@ -225,8 +245,8 @@ export class MatchView {
       default: {
         // high enough over the player's shoulder that the far court stays visible
         const px = clamp(me.pos.x * 0.35, -1.0, 1.0);
-        pos = new THREE.Vector3(px, 2.75, Math.max(me.pos.z + 2.9, TABLE.halfL + 3.5));
-        look = new THREE.Vector3(px * 0.25 + clamp(b.x, -1, 1) * 0.06, 0.55, -1.0);
+        pos = new THREE.Vector3(px, 3.35, Math.max(me.pos.z + 3.2, TABLE.halfL + 3.9));
+        look = new THREE.Vector3(px * 0.25 + clamp(b.x, -1, 1) * 0.06, 0.45, -0.6);
       }
     }
     const k = 1 - Math.exp(-dt * (this.opts.camera === 'orbit' ? 2 : 4));

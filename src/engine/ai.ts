@@ -148,11 +148,11 @@ export function chooseStroke(ball: { p: V3; v: V3 }, perceivedTop: number, wing:
  * given footwork limits, preferring the stroke's natural timing.
  */
 export function planReturn(m: MatchEngine, me: Athlete, reactAt: number, intent: StrokeIntent, perceivedTop: number,
-  forceStroke?: StrokeType): ReturnPlan | null {
+  forceStroke?: StrokeType, opts: { maxMove?: number; fullLead?: boolean } = {}): ReturnPlan | null {
   const win = hitWindow(m, me);
   if (!win || !m.path) return null;
   const vmax = me.maxSpeed(), acc = me.accel();
-  const reachBonus = (me.profile.attrs.footwork - 50) / 500;
+  const reachBonus = (me.profile.attrs.footwork - 50) / 500 + (me.help?.reach ?? 0);
   let best: ReturnPlan | null = null; let bestScore = -1;
   const minZ = TABLE.halfL + 0.2;
   for (let i = win.i0 + 1; i <= win.i1; i += 2) {
@@ -162,12 +162,12 @@ export function planReturn(m: MatchEngine, me: Athlete, reactAt: number, intent:
     if (t - m.time < 0.06) continue;
     for (const wing of ['fh', 'bh'] as Wing[]) {
       const ch = forceStroke ? { stroke: forceStroke, power: 0.5 } : chooseStroke(s, perceivedTop, wing, intent);
-      if (t - m.time < STROKES[ch.stroke].lead * 0.6) continue;
+      if (t - m.time < STROKES[ch.stroke].lead * (opts.fullLead ? 1 : 0.6)) continue;
       let body = me.bodyFor(s.p, wing, ch.stroke);
       if (body.z * me.side < minZ) body = { x: body.x, z: me.side * minZ };
       const dx = body.x - me.pos.x, dz = body.z - me.pos.z;
       const d = Math.hypot(dx, dz);
-      const can = reachDist(vmax, acc, t - Math.max(m.time, reactAt)) * 0.92;
+      const can = Math.min(opts.maxMove ?? 9, reachDist(vmax, acc, t - Math.max(m.time, reactAt)) * 0.92);
       if (d > can && d > 1e-6) body = { x: me.pos.x + (dx / d) * can, z: me.pos.z + (dz / d) * can };
       // quality from the achievable body position
       const lat = (s.p.x - body.x) * me.side;
@@ -214,12 +214,15 @@ export interface AIOptions {
   /** 0.6 (easy) .. 1.2 (brutal): scales reaction and timing precision */
   level?: number;
   seed?: number;
+  /** how hard this player hits, 1 = full power (Easy / Normal give a person more time on the ball) */
+  pace?: number;
 }
 
 export class AIController implements Controller {
   rng: Rng;
   brain: Brain;
   level: number;
+  pace: number;
   private plan: ReturnPlan | null = null;
   private planKey = -1;
   private reactAt = 0;
@@ -231,11 +234,13 @@ export class AIController implements Controller {
   /** opponent's visible stroke for the ball in flight (read from their body before the ball arrives) */
   private oppSoft = false;
   private replanAt = -1;
+  private mind: StrokeIntent | null = null;
 
   constructor(opts: AIOptions = {}) {
     this.rng = new Rng(opts.seed ?? 77);
     this.brain = opts.brain ?? new Brain();
     this.level = opts.level ?? 1;
+    this.pace = opts.pace ?? 1;
   }
 
   private intent(m: MatchEngine, me: Athlete): StrokeIntent {
@@ -282,17 +287,22 @@ export class AIController implements Controller {
           const a = me.profile.attrs;
           if (freshHit) this.reactAt = m.time + (0.08 + 0.16 * (1 - (a.receive + a.footwork) / 200)) / this.level;
           const perceived = me.read ? me.read.top : 0;
-          this.plan = planReturn(m, me, this.reactAt, this.intent(m, me), perceived);
+          // one decision per incoming ball: the bounce only refines it, it does not change the player's mind
+          if (freshHit || !this.mind) this.mind = this.intent(m, me);
+          this.plan = planReturn(m, me, this.reactAt, this.mind, perceived);
           if (this.plan) {
             const sig = (0.005 + 0.02 * (1 - (a.forehand + a.backhand + a.control) / 300)) / this.level;
             this.plan.swingAt += this.rng.normal() * sig;
           }
         }
         if (this.plan) {
+          const p = this.plan;
+          // the turn of the body starts from reading the opponent's racket, a moment before the feet react
+          if (!me.swing) me.intent = { stroke: p.stroke, wing: p.wing, tContact: p.swingAt + STROKES[p.stroke].lead, ball: p.ball, body: p.body };
           if (m.time >= this.reactAt) { me.moveTarget = this.plan.body; me.sprint = true; }
           if (!me.swing && m.time >= this.plan.swingAt && m.time < this.plan.tContact) {
             const target = this.chooseTarget(m, me, this.plan.stroke);
-            m.startSwing(me, this.plan.stroke, this.plan.power * (1 - 0.25 * m.score.pressure() * (1 - me.profile.attrs.mental / 100)), target, 0, this.plan.wing);
+            m.startSwing(me, this.plan.stroke, this.plan.power * this.pace * (1 - 0.25 * m.score.pressure() * (1 - me.profile.attrs.mental / 100)), target, 0, this.plan.wing);
             this.plan = null;
           }
         } else if (m.time >= this.reactAt) {

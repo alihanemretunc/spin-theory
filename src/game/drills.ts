@@ -1,7 +1,7 @@
 // Training drills: a ball-machine feeder on the far side plus scoring logic.
 
-import { MatchEngine, MatchEvent, Athlete, Controller } from '../engine/match';
-import { solveShot } from '../engine/stroke';
+import { MatchEngine, MatchEvent, Athlete, Controller, Swing } from '../engine/match';
+import { solveShot, STROKES } from '../engine/stroke';
 import { spinFrom, spinComponents, TABLE, BallState } from '../engine/physics';
 import { Rng, clamp } from '../engine/math';
 import { AttrKey, StrokeType } from '../engine/types';
@@ -14,24 +14,45 @@ export interface DrillDef { id: DrillId; name: string; teaches: string; desc: st
 export const DRILLS: DrillDef[] = [
   { id: 'falkenberg', name: 'Falkenberg Footwork', teaches: 'Footwork · stamina', balls: 30, maxScore: 30, attrs: ['footwork', 'stamina'],
     desc: 'The classic Swedish pattern: backhand, forehand from the backhand corner, then wide forehand. Repeat. Return every ball onto the table.',
-    how: 'Move with WASD between the two corners; turn the footwork guide off in Settings for the real workout. Score = balls returned.' },
+    how: 'Run between the corners with A and D and hit with the arrows. Score = balls returned.' },
   { id: 'loopback', name: 'Loop vs Backspin', teaches: 'Forehand · spin', balls: 20, maxScore: 40, attrs: ['forehand', 'spin'],
-    desc: 'Heavy, long backspin balls. Lift them with a loop (LMB) — open the racket if they die in the net. Deep landings score double.',
+    desc: 'Heavy, long backspin balls. Lift them with topspin (any arrow; ↓ only pushes). Deep landings score double.',
     how: '2 points for a loop landing in the deep third, 1 for any attacking return on the table, 0 for pushes.' },
   { id: 'spinread', name: 'Spin Reader', teaches: 'Receive / read', balls: 24, maxScore: 24, attrs: ['receive'],
     desc: 'No spin display, no trail colours. Before each ball bounces on your side, call its spin: 1 topspin · 2 backspin · 3 sidespin · 4 no-spin.',
     how: 'Read the feeder\'s stroke, the ball\'s arc and its speed. Ends with your confusion matrix.' },
   { id: 'serve', name: 'Serve Targets', teaches: 'Serve', balls: 15, maxScore: 150, attrs: ['serve'],
-    desc: 'Hit the rings. Short serves must be short, long ones long. Choose the spin with 1-6 and the length with Z/X.',
+    desc: 'Hit the rings. Short serves must be short, long ones long. Choose the side with ← ↑ → (or a click), the spin with 1-6 and the length with Z/X.',
     how: 'Up to 10 points per serve by distance from the ring centre. Ends with your dispersion plot.' },
   { id: 'counter', name: 'Counter-Pressure', teaches: 'Backhand · control', balls: 25, maxScore: 25, attrs: ['backhand', 'control'],
-    desc: 'Fast, heavy topspin to random spots. Block (Space) or counter-drive (R). Close the racket against the spin.',
+    desc: 'Fast, heavy topspin to random spots. Hit early to counter, or play ↓ to block softly.',
     how: 'Score = balls returned onto the table.' },
 ];
 
 /** The far-side "ball machine" athlete: stands still at the table. */
 export class FeederController implements Controller {
   update(_m: MatchEngine, me: Athlete) { me.move.x = 0; me.move.z = 0; me.moveTarget = { x: 0, z: me.side * (TABLE.halfL + 0.45) }; }
+}
+
+/** A ball the coach is about to feed: he winds up first, then the ball leaves his racket at time `at`. */
+export class Feed {
+  private swing: Swing | null = null;
+  constructor(public at: number, public ball: BallState, public top: number, public target: { x: number; z: number }) {}
+  /** Call every frame; returns true once the ball has been hit. */
+  update(m: MatchEngine, deception: number): boolean {
+    const coach = m.athletes[1], stroke: StrokeType = this.top < -60 ? 'push' : 'drive', p = this.ball.p;
+    if (m.time < this.at) {
+      if (m.time > this.at - 0.6) coach.intent = { stroke, wing: 'fh', tContact: this.at, ball: p, body: null };
+      if (m.time > this.at - STROKES[stroke].lead && !this.swing) {
+        this.swing = { stroke, wing: 'fh', power: 0.5, t0: m.time, tContact: this.at, tEnd: this.at + 0.3, contactDone: true, hit: true, aimPoint: { ...p }, target: this.target, manualOpen: 0 };
+        coach.swing = this.swing;
+      }
+      return false;
+    }
+    m.feedBall(1, this.ball, deception);
+    if (this.swing) coach.swing = this.swing; // the follow-through goes on
+    return true;
+  }
 }
 
 export type SpinClass = 'top' | 'back' | 'side' | 'none';
@@ -79,7 +100,8 @@ export class DrillRun {
 
   // --------------------------------------------------------------- feeding
 
-  private feedBall() {
+  private next: Feed | null = null;
+  private prepareFeed() {
     const m = this.m;
     const me = m.athletes[0];
     const fh = me.fhX; // world x of the player's forehand side
@@ -115,10 +137,11 @@ export class DrillRun {
     const p0 = { x: this.rng.range(-0.25, 0.25), y: 1.0, z: -(TABLE.halfL + 0.25) };
     const sol = solveShot(p0, target, speed, top, side, 'rally', -1, 0.06);
     const b: BallState = { p: p0, v: sol.v, w: spinFrom(top, side, sol.v.x, sol.v.z) };
-    // feeder swing animation
-    const f = m.athletes[1];
-    f.swing = { stroke: top < 0 ? 'push' : 'drive', wing: 'fh', power: 0.5, t0: m.time - 0.12, tContact: m.time, tEnd: m.time + 0.3, contactDone: true, hit: true, aimPoint: null, target, manualOpen: 0 };
-    m.feedBall(1, b, 0.35);
+    this.next = new Feed(this.nextFeedAt, b, top, target);
+  }
+
+  private onFed() {
+    this.next = null;
     this.fed++;
     this.playerHitThisBall = false; this.playerStroke = null;
     this.updateHud();
@@ -141,8 +164,10 @@ export class DrillRun {
     if (this.done) return;
     const m = this.m;
     if (this.def.id === 'serve') return; // the player drives the pace
-    if (this.fed >= this.def.balls) return;
-    if (m.phase !== 'rally' && m.time >= this.nextFeedAt) this.feedBall();
+    if (this.fed < this.def.balls && m.phase !== 'rally') {
+      if (!this.next && m.time >= this.nextFeedAt - 0.65) this.prepareFeed();
+      if (this.next && this.next.update(m, 0.35)) this.onFed();
+    }
     // spin reader: lock the guess once the ball bounces on the player's side
     if (this.def.id === 'spinread' && m.phase === 'rally' && m.bouncedOn === 1 && !this.guessLocked && m.lastHitter === 1) this.lockGuess();
   }
@@ -222,7 +247,7 @@ export class DrillRun {
       const ok = e.rec.winner === 0;
       if (!ok && this.def.id !== 'spinread') this.streak = 0;
       if (this.def.id === 'spinread' && !this.guessLocked && this.currentClass) this.lockGuess();
-      this.nextFeedAt = m.time + 0.55;
+      this.nextFeedAt = m.time + 0.75;
       if (this.fed >= this.def.balls) this.finish();
     }
   }

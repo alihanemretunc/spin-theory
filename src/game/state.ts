@@ -1,12 +1,12 @@
 // Persistent settings and save data (localStorage; Electron keeps it in the user profile).
 
-import { Assists } from '../engine/human';
+import { Assists, ControlMode } from '../engine/human';
 import { CameraMode } from '../render/view';
 import { AthleteProfile } from '../engine/types';
 import { BrainData } from '../engine/ai';
 import type { Tournament } from './career';
 
-export type AssistPreset = 'rookie' | 'club' | 'pro' | 'custom';
+export type AssistPreset = 'easy' | 'normal' | 'pro' | 'custom';
 export type MatchLength = 'quick' | 'standard' | 'full';
 
 export interface Settings {
@@ -26,13 +26,16 @@ export interface Settings {
 }
 
 export const ASSIST_PRESETS: Record<Exclude<AssistPreset, 'custom'>, { assists: Assists; tempo: number; spinVision: boolean; showLanding: boolean; label: string; desc: string }> = {
-  rookie: { assists: { guide: true, timing: true, read: 'full' }, tempo: 0.6, spinVision: true, showLanding: true, label: 'Rookie', desc: 'Footwork guide on the floor, auto-timing, exact spin read, 60% speed. You always move yourself.' },
-  club: { assists: { guide: true, timing: true, read: 'read' }, tempo: 0.72, spinVision: true, showLanding: false, label: 'Club', desc: 'You read the spin (with uncertainty); footwork guide and timing assist on. 72% speed.' },
-  pro: { assists: { guide: false, timing: false, read: 'pro' }, tempo: 1.0, spinVision: false, showLanding: false, label: 'Pro', desc: 'Your feet, your timing, your racket angle. Spin is read from the opponent\'s stroke only. Real speed.' },
+  easy: { assists: { mode: 'easy', guide: true, timing: true, read: 'full', autoReturn: true, recover: true }, tempo: 0.62, spinVision: true, showLanding: true, label: 'Easy', desc: 'Two decisions: A / D runs to the ball, ← ↑ → hits left, middle or right. Slower ball, big margin for error.' },
+  normal: { assists: { mode: 'normal', guide: true, timing: true, read: 'read', autoReturn: false, recover: true }, tempo: 0.72, spinVision: true, showLanding: true, label: 'Normal', desc: 'Same simple keys, faster ball, less help. You have to be in the right place.' },
+  pro: { assists: { mode: 'pro', guide: false, timing: false, read: 'pro', autoReturn: false, recover: false }, tempo: 1.0, spinVision: false, showLanding: false, label: 'Pro', desc: 'Everything by hand: free movement, eight strokes, exact mouse aim, timing and racket angle. Real speed.' },
 };
 
+/** Opponents hit a little softer on the guided settings, so there is time to think. */
+export const PACE: Record<ControlMode, number> = { easy: 0.45, normal: 0.75, pro: 1 };
+
 export const defaultSettings = (): Settings => ({
-  tempo: 0.72, preset: 'club', assists: { ...ASSIST_PRESETS.club.assists }, camera: 'behind', spinVision: true, showLanding: false,
+  tempo: ASSIST_PRESETS.easy.tempo, preset: 'easy', assists: { ...ASSIST_PRESETS.easy.assists }, camera: 'behind', spinVision: true, showLanding: true,
   volume: 0.8, music: 0.35, voice: true, shadows: true, crowd: 0.8, matchLength: 'standard', showControls: true,
 });
 
@@ -68,7 +71,13 @@ export interface SaveData { version: number; settings: Settings; career: Career 
 const KEY = 'spin-theory-save-v1';
 
 function loadSaveFrom(d: SaveData): SaveData {
+  const raw = d.settings?.assists as Partial<Assists> | undefined;
   d.settings = { ...defaultSettings(), ...d.settings, assists: { ...defaultSettings().assists, ...(d.settings?.assists ?? {}) } };
+  // saves from before the simplified controls (rookie / club / pro presets) start on Easy once
+  if (!raw?.mode) {
+    const e = ASSIST_PRESETS.easy;
+    d.settings.preset = 'easy'; d.settings.assists = { ...e.assists }; d.settings.tempo = e.tempo; d.settings.spinVision = e.spinVision; d.settings.showLanding = e.showLanding;
+  }
   // older saves had an auto-footwork assist; it no longer exists (players always move themselves)
   delete (d.settings.assists as unknown as Record<string, unknown>).footwork;
   d.drills ??= {};

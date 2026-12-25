@@ -70,9 +70,9 @@ describe('procedural motion', () => {
     console.log(`motion: ${all.length} strokes, median racket-ball gap ${(med(all) * 100).toFixed(1)} cm, ${(within * 100).toFixed(0)}% within 15 cm; serves median ${(med(serves) * 100).toFixed(1)} cm (n=${serves.length}); foot slide rate ${(slideRate * 100).toFixed(2)}%`);
     expect(nan).toBe(0);
     expect(all.length).toBeGreaterThan(60);
-    expect(med(all)).toBeLessThan(0.04);
-    expect(within).toBeGreaterThan(0.95);
-    expect(med(serves)).toBeLessThan(0.03);
+    expect(med(all)).toBeLessThan(0.025);
+    expect(within).toBeGreaterThan(0.98);
+    expect(med(serves)).toBeLessThan(0.015);
     expect(slideRate).toBeLessThan(0.01);
   });
 });
