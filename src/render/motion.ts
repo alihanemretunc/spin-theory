@@ -725,6 +725,41 @@ export class Motion {
     return out;
   }
 
+  /** Running rhythm. Sideways it is the side-step of table tennis: the trailing foot closes in, a tiny hop, the
+   *  leading foot opens wide, never crossing. Forward and back the feet alternate. */
+  private gait = 0; private gaitOn = false;
+  private gaitInfo = { T: 0.3, side: true, lead: 1, dx: 0, dz: 0, sp: 0 };
+  private runFeet(dt: number, live: boolean, vx: number, vz: number, sp: number, fy: number[]) {
+    const g = this.gaitInfo, w = this.W2D(_a.set(vx / sp, 0, vz / sp), _b);
+    g.side = Math.abs(w.x) > 0.5; g.lead = w.x > 0 ? 1 : 0; g.dx = vx / sp; g.dz = vz / sp; g.sp = sp;
+    g.T = live ? clamp(0.4 - sp * 0.042, 0.22, 0.36) : clamp(0.78 - sp * 0.13, 0.42, 0.68);
+    if (!this.gaitOn) { this.gaitOn = true; this.gait = 0.97; } // the trailing foot pushes off and closes in first
+    const was = this.gait; this.gait = (was + dt / g.T) % 1;
+    const passed = (p: number) => was <= this.gait ? was < p && p <= this.gait : p > was || p <= this.gait;
+    for (let i = 0; i < 2; i++) {
+      const f = this.feet[i], start = g.side ? (i === g.lead ? 0.36 : 0) : i ? 0.5 : 0;
+      if (g.side && i === g.lead) fy[i] += (i ? 1 : -1) * 8; // the leading toes open toward the run
+      if (f.stepping) continue;
+      // left too far behind (a sudden start or change of direction): this foot goes now and the rhythm follows it
+      const late = (f.pos.x - this.root.x) * g.dx + (f.pos.z - this.root.z) * g.dz < -0.47 * this.s;
+      if (late) this.gait = start; else if (!passed(start || 1e-6)) continue;
+      f.stepping = true; f.t = 0; f.from.copy(f.pos); f.fromYaw = f.yaw; f.toYaw = fy[i]; f.dur = g.T * 0.48;
+      this.runLanding(i, f.dur, f.to);
+    }
+  }
+  /** Touch-down of a running step: ahead of the body by half of the way it travels while the foot is planted. */
+  private runLanding(i: number, left: number, out: THREE.Vector3): THREE.Vector3 {
+    const g = this.gaitInfo, s = this.s, ahead = g.sp * (left + g.T * 0.26);
+    const wide = g.side ? (i === g.lead ? 0.38 : 0.27) : 0.17, o = rotY((i ? 1 : -1) * wide * s, 0, (i ? -0.04 : 0.04) * s, this.yaw * 0.5, _a);
+    this.L2W(o.x, 0, o.z, this.root, out);
+    out.x += g.dx * ahead; out.z += g.dz * ahead;
+    // feet never cross: stay on the own side of the other foot
+    const n = this.feet[1 - i], q = n.stepping ? n.to : n.pos, sgn = (i ? 1 : -1) * this.hand;
+    const gap = ((out.x - q.x) * this.R.x + (out.z - q.z) * this.R.z) * sgn - 0.16 * s;
+    if (gap < 0) { out.x -= this.R.x * gap * sgn; out.z -= this.R.z * gap * sgn; }
+    return out;
+  }
+
   private updateFeet(a: Athlete, m: MatchEngine, dt: number, time: number) {
     const s = this.s, pl = this.plan;
     const live = m.phase === 'serveWait' || m.phase === 'toss' || m.phase === 'rally';
@@ -742,14 +777,16 @@ export class Motion {
     // walking between points: face the way we go
     if (!live && sp > 0.5) { const w = this.W2D(_a.set(vx, 0, vz), _b); const dir = Math.atan2(w.x, w.z) / DEG; if (Math.abs(dir) < 100) { fy[0] = dir * 0.6 - 5; fy[1] = dir * 0.6 + 5; } }
     if (!this.feetInit) { this.feetInit = true; this.feet.forEach((f, i) => { f.pos.copy(des[i]); f.yaw = fy[i]; }); }
+    const run = sp > (this.gaitOn ? 0.45 : 0.6);
+    if (run) this.runFeet(dt, live, vx, vz, sp, fy); else this.gaitOn = false;
     for (let i = 0; i < 2; i++) {
       const f = this.feet[i], o = this.feet[1 - i];
       if (f.stepping) {
         f.t += dt;
         const u = clamp(f.t / f.dur, 0, 1);
         // land where the body will be, not where it is
-        this.landing(i, des[i], vx, vz, Math.max(0, f.dur - f.t), _a);
-        if (u < 0.8) f.to.lerp(_a, 1 - Math.exp(-dt * 16)); // small corrections in the air, none just before landing
+        if (run) this.runLanding(i, Math.max(0, f.dur - f.t), _d); else this.landing(i, des[i], vx, vz, Math.max(0, f.dur - f.t), _d);
+        if (u < 0.8) f.to.lerp(_d, 1 - Math.exp(-dt * 16)); // small corrections in the air, none just before landing
         const e = u * u * u * (u * (6 * u - 15) + 10), y = Math.sin(Math.PI * u) ** 2 * clamp(0.03 + sp * 0.022, 0.03, 0.09);
         f.pos.lerpVectors(f.from, f.to, e); f.pos.y = y;
         if (u < 0.8) f.toYaw += (fy[i] - f.toYaw) * (1 - Math.exp(-dt * 16));
@@ -757,6 +794,7 @@ export class Motion {
         if (u >= 1) { f.stepping = false; f.pos.y = 0; }
         continue;
       }
+      if (run && Math.hypot(f.pos.x - this.root.x, f.pos.z - this.root.z) < 0.8 * s) continue; // the rhythm decides
       // a planted foot that is no longer under the body steps; one foot at a time unless in a hurry
       const err = Math.hypot(f.pos.x - des[i].x, f.pos.z - des[i].z), oErr = Math.hypot(o.pos.x - des[1 - i].x, o.pos.z - des[1 - i].z);
       const hold = pl && pl.committed && time > pl.tc - pl.fwd && time < pl.tc + 0.1; // drive from the ground through the hit

@@ -42,6 +42,7 @@ export function showTitle() {
 // ------------------------------------------------------------------ main menu
 
 export function showMainMenu() {
+  if (sfx.ctx) sfx.startMusic(); // also when coming back from a match
   app.startDemo();
   const c = save.career;
   const items = h('div', { class: 'menu-list' },
@@ -277,7 +278,7 @@ export function showSettings(back: () => void, inMatch = false) {
           h('div', { class: 'col-title' }, 'Audio & video'),
           row('Camera', segmented([{ value: 'behind', label: 'Player' }, { value: 'high', label: 'High' }, { value: 'broadcast', label: 'TV' }], s.camera, v => { s.camera = v; if (app.session && !app.session.cfg.demo) app.session.view.opts.camera = v; persist(); })),
           row('Sound volume', slider(0, 1, 0.05, s.volume, v => { s.volume = v; app.applySettings(); }, v => `${Math.round(v * 100)}%`)),
-          row('Music', slider(0, 1, 0.05, s.music, v => { s.music = v; app.applySettings(); if (v === 0) sfx.stopMusic(); }, v => `${Math.round(v * 100)}%`)),
+          row('Music', slider(0, 1, 0.05, s.music, v => { s.music = v; app.applySettings(); if (v === 0) sfx.stopMusic(); else if (!inMatch) sfx.startMusic(); }, v => `${Math.round(v * 100)}%`)),
           row('Umpire voice', toggle(s.voice, v => { s.voice = v; app.applySettings(); })),
           row('Shadows', toggle(s.shadows, v => { s.shadows = v; app.applySettings(); }), 'turn off for more FPS on laptops'),
           h('div', { class: 'note' }, `Rendering at ~${Math.round(app.fps)} FPS.`),

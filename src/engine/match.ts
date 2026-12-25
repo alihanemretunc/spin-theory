@@ -103,7 +103,7 @@ export class Athlete {
   }
   maxSpeed(): number {
     const f = this.profile.attrs.footwork / 100;
-    return (2.2 + 1.7 * f) * (this.sprint ? 1.18 : 1) * (this.help?.speed ?? 1) * (0.78 + 0.22 * this.stamina);
+    return Math.min(4.3, (2.2 + 1.7 * f) * (this.sprint ? 1.18 : 1) * (this.help?.speed ?? 1) * (0.78 + 0.22 * this.stamina)); // nobody side-steps faster than about 4.3 m/s
   }
   accel(): number { return (8 + 10 * (this.profile.attrs.footwork / 100)) * (this.help?.speed ?? 1); }
   /**

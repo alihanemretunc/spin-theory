@@ -4,6 +4,9 @@
 import { CLIPS, ClipSet, bytesOf } from './clips';
 import type { RubberType } from '../engine/types';
 
+/** Length of the menu piece: 16 bars at 84 bpm, s. */
+const MENU_LOOP = 16 * 4 * 60 / 84;
+
 /** Where a sound happens on court (world x / z, metres). */
 export interface At { x: number; z: number }
 
@@ -147,39 +150,28 @@ export class Sfx {
     if (kind === 'level') [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.16, 0.08, 'triangle', i * 0.09));
   }
 
-  /** Slow ambient pad for menus. */
+  /** Soft piano piece for the menus (score: tools/music/score.ts). The file starts and ends with half a second of
+   *  overlap, so the loop has no gap whatever the decoder does with the edges. */
   startMusic() {
     this.ensure();
     if (this.music || !this.ctx || this.musicVolume <= 0) return;
-    const ctx = this.ctx;
-    const g = ctx.createGain(); g.gain.value = 0; g.connect(this.master);
-    g.gain.linearRampToValueAtTime(0.06 * this.musicVolume / 0.35, ctx.currentTime + 3);
-    const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 900; filter.connect(g);
-    const chords = [[220, 277.2, 329.6], [196, 246.9, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]];
-    const oscs: OscillatorNode[] = [];
-    for (let v = 0; v < 3; v++) {
-      const o = ctx.createOscillator(); o.type = v === 0 ? 'sawtooth' : 'triangle';
-      const og = ctx.createGain(); og.gain.value = v === 0 ? 0.25 : 0.4;
-      o.connect(og); og.connect(filter); o.start(); oscs.push(o);
-    }
-    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.07; const lg = ctx.createGain(); lg.gain.value = 400;
-    lfo.connect(lg); lg.connect(filter.frequency); lfo.start();
-    let i = 0;
-    const step = () => {
-      const c = chords[i++ % chords.length];
-      oscs.forEach((o, k) => o.frequency.setTargetAtTime(c[k] / (k === 0 ? 2 : 1), ctx.currentTime, 0.8));
-    };
-    step();
-    const iv = window.setInterval(step, 6000);
-    this.music = {
-      stop: () => {
-        window.clearInterval(iv);
-        g.gain.cancelScheduledValues(ctx.currentTime);
-        g.gain.setTargetAtTime(0, ctx.currentTime, 0.6);
-        setTimeout(() => { oscs.forEach(o => o.stop()); lfo.stop(); g.disconnect(); }, 2500);
-      },
-    };
+    const ctx = this.ctx, g = ctx.createGain(); g.gain.value = 0; g.connect(this.master);
+    let src: AudioBufferSourceNode | null = null, stopped = false;
+    this.musicGain = g;
+    (this.tune ??= import('./menu.mp3?inline').then(x => ctx.decodeAudioData(bytesOf(x.default)))).then(buf => {
+      if (stopped) return;
+      src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = 0.5; src.loopEnd = 0.5 + MENU_LOOP; src.connect(g); src.start(0, 0.5);
+      g.gain.setTargetAtTime(this.musicVolume, ctx.currentTime, 0.7);
+    }).catch(e => { this.tune = null; console.warn('menu music could not be loaded', e); });
+    this.music = { stop: () => {
+      stopped = true; this.musicGain = null;
+      g.gain.cancelScheduledValues(ctx.currentTime); g.gain.setTargetAtTime(0, ctx.currentTime, 0.35);
+      window.setTimeout(() => { src?.stop(); g.disconnect(); }, 1800);
+    } };
   }
+  private tune: Promise<AudioBuffer> | null = null;
+  private musicGain: GainNode | null = null;
+  setMusicVolume(v: number) { this.musicVolume = v; if (this.musicGain && this.ctx) this.musicGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.1); }
   stopMusic() { this.music?.stop(); this.music = null; }
 }
 

@@ -72,7 +72,7 @@ Gamepads work too.
   - The trunk does the work: about 175° of shoulder turn on the forehand topspin, and on the backhand the hips drive from the free side to the racket side.
   - Hips, shoulders, arm and wrist follow each other like a kinetic chain, and the racket is fastest at the moment it meets the ball.
   - Body physics: the elbow, forearm and wrist stay within human range, and arms and racket cannot pass through the body or the table.
-  - Planted feet with side-steps, step-ins for short balls and a split step as the opponent strikes.
+  - Real side-step footwork (the trailing foot closes, the leading foot opens, never crossing), step-ins for short balls and a split step as the opponent strikes.
 - **Real ball sound.** Recorded racket hits and bounces, layered by how hard the ball is struck, coloured by rubber type and blade, and placed in an arena.
 - **Post-match analytics.** Win-probability timeline, serve and receive splits, rally-length distribution, landing heatmaps and spin-read error.
 
