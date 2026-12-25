@@ -1,5 +1,5 @@
 // Sound. The ball is real: recorded racket hits and bounces, layered by how hard the ball is struck, coloured by the
-// rubber and placed in an arena. Menu clicks and the crowd are generated with WebAudio.
+// rubber and placed in an arena. The audience is a recording too; menu clicks are generated with WebAudio.
 
 import { CLIPS, ClipSet, bytesOf } from './clips';
 import type { RubberType } from '../engine/types';
@@ -62,6 +62,7 @@ export class Sfx {
     const hall = ctx.createConvolver(); hall.buffer = ir;
     const wet = ctx.createGain(); wet.gain.value = 0.34;
     this.court.connect(hall); hall.connect(wet); wet.connect(lim);
+    this.loadClaps();
     for (const k of Object.keys(CLIPS) as ClipSet[]) Promise.all(CLIPS[k].map(u => ctx.decodeAudioData(bytesOf(u)))).then(b => { this.clips[k] = b; }).catch(e => console.warn('sound clip failed to load', k, e));
   }
 
@@ -133,34 +134,29 @@ export class Sfx {
   }
   floor(speed: number, at: At = { x: 0, z: 0 }, level = 1) { this.ensure(); const k = Math.min(1, speed / 9); this.play('floor', level * (0.05 + 0.26 * k), at, { rate: 0.94, bright: 7500 }); }
   whoosh() { this.ensure(); this.noise(0.14, 0.05, 900, 0.7, 'bandpass', 0, 0.06); }
-  private claps: AudioBuffer | null = null;
-  /** Forty people clapping, each at an own pace and with own hands, heard from the court. Built once. */
-  private buildClaps(): AudioBuffer {
-    const ctx = this.ctx!, sr = ctx.sampleRate, n = Math.round(sr * 4.2), buf = ctx.createBuffer(2, n, sr), L = buf.getChannelData(0), R = buf.getChannelData(1);
-    for (let p = 0; p < 40; p++) {
-      const every = 0.2 + Math.random() * 0.12, f = 750 + Math.random() * 1100, near = 0.25 + Math.random() * 0.75, pan = Math.random(), stop = 2.2 + Math.random() * 1.9;
-      for (let t = 0.05 + Math.random() * 0.5; t < stop; t += every * (0.94 + Math.random() * 0.12)) {
-        const i0 = Math.round(t * sr), len = Math.round(sr * 0.045), amp = near * (0.7 + Math.random() * 0.5) * Math.min(1, (stop - t) / 0.7), w = 2 * Math.PI * f * (0.95 + Math.random() * 0.1) / sr;
-        let a1 = 0, a2 = 0; const r = 0.955, c1 = 2 * r * Math.cos(w), c2 = -r * r; // cupped palms: noise through a short resonance
-        for (let i = 0; i < len && i0 + i < n; i++) {
-          const x = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.006)), y = x + c1 * a1 + c2 * a2; a2 = a1; a1 = y;
-          L[i0 + i] += y * amp * (1 - pan * 0.7); R[i0 + i] += y * amp * (0.3 + pan * 0.7);
-        }
-      }
-    }
-    let e = 0; for (let i = 0; i < n; i++) e += L[i] * L[i] + R[i] * R[i];
-    const g = 0.1 / Math.sqrt(e / (2 * n)); for (let i = 0; i < n; i++) { L[i] *= g; R[i] *= g; }
-    return buf;
+  private claps: { buf: AudioBuffer; level: number } | null = null;
+  private clapping: GainNode | null = null;
+  /** The recorded audience. Its own chunk: the game starts without waiting for it. */
+  private loadClaps() {
+    import('./clips/audience.mp3?inline').then(x => this.ctx!.decodeAudioData(bytesOf(x.default))).then(buf => {
+      const d = buf.getChannelData(0), from = Math.round(d.length * 0.2), to = Math.round(d.length * 0.8); let e = 0;
+      for (let i = from; i < to; i++) e += d[i] * d[i];
+      this.claps = { buf, level: 0.1 / Math.max(1e-4, Math.sqrt(e / (to - from))) }; // known loudness, so CLAP_GAIN means the same for any recording
+    }).catch(e => console.warn('audience recording failed to load', e));
   }
   /** The audience claps, softly and far behind the ball. level 0..1 */
   applause(level: number) {
     this.ensure();
-    const ctx = this.ctx!, s = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter(), t = ctx.currentTime, len = 1.6 + 2.4 * level;
-    s.buffer = (this.claps ??= this.buildClaps()); s.playbackRate.value = 0.96 + Math.random() * 0.08;
-    f.type = 'lowpass'; f.frequency.value = 3200;
-    const top = CLAP_GAIN * (0.45 + 0.55 * level);
+    const ctx = this.ctx!, c = this.claps;
+    if (!c) return;
+    const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain(), len = 1.8 + 2.6 * level, top = CLAP_GAIN * c.level * (0.45 + 0.55 * level);
+    // one audience: new applause takes over from what is still sounding
+    if (this.clapping) { const o = this.clapping.gain; o.cancelScheduledValues(t); o.setTargetAtTime(0, t, 0.15); }
+    this.clapping = g;
+    s.buffer = c.buf; s.playbackRate.value = 0.97 + Math.random() * 0.06;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(top, t + 0.35); g.gain.setValueAtTime(top, t + len * 0.55); g.gain.linearRampToValueAtTime(0, t + len);
-    s.connect(f); f.connect(g); g.connect(this.court); s.start(t, Math.random() * 0.15); s.stop(t + len + 0.05);
+    s.connect(g); g.connect(this.court); s.start(t, 0.3 + Math.random() * 1.2); s.stop(t + len + 0.05);
+    s.onended = () => { g.disconnect(); if (this.clapping === g) this.clapping = null; };
   }
   ui(kind: 'move' | 'select' | 'back' | 'error' | 'level' = 'move') {
     this.ensure();

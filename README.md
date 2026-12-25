@@ -101,7 +101,8 @@ The tests cover:
 
 The umpire's lines were recorded with the open-source [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) voice (Apache 2.0), see `tools/voice/record.mjs`.
 
-The ball sounds are cut from recordings on freesound.org, all released under Creative Commons 0:
+The ball sounds and the audience are recordings on freesound.org, all released under Creative Commons 0:
 - [ping pong.wav](https://freesound.org/people/bruno.auzet/sounds/529788/) by bruno.auzet
 - [Table Tennis Volley.wav](https://freesound.org/people/cribbler/sounds/376508/) by cribbler
 - [ping pong ball](https://freesound.org/people/DigPro120/sounds/859918/) by DigPro120
+- [Medium Crowd Clapping 6](https://freesound.org/people/jentlemen/sounds/432333/) by jentlemen (the audience)

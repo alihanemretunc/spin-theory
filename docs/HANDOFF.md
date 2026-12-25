@@ -29,7 +29,7 @@ State: 25 December 2026. Live at https://alihanemretunc.github.io/spin-theory/ .
 - Which foot starts matters: `runFeet` picks it from the stance (feet together = the leading foot steps out, wide = the trailing foot closes, a foot in the air carries on). `filmstrip.run({ keys: [[time, dir, dz], ...] })` films taps and turns.
 - A body looks like a robot when the trunk is rigid while the legs move. motion.ts "what makes a body look alive": trunk on a spring (lean into starts, swing on when braking), arm swing, weight shift, breathing, small stroke variations, personal habits (seeded). Contact never varies.
 - Celebration: `MatchEngine.celebrate(who)` (key G, pad Y), once per point won, the next point waits; `Motion.cheerW` drives pose, fist and face (`HumanModel.face(fierce, blink)`); `filmstrip.cheer()` films it. Computer players celebrate only big points.
-- Audience claps must stay barely audible: `CLAP_GAIN` in sfx.ts (about 14 dB below a ball hit).
+- Audience claps must stay barely audible: `CLAP_GAIN` in sfx.ts. The clapping is a CC0 recording (`src/audio/clips/audience.mp3`), normalised on load.
 - Running is a rhythm, not a reaction: `runFeet` in motion.ts drives a side-step (trailing foot closes, hop, leading foot opens) above 0.6 m/s; error-based steps are only for standing. Speed is capped at 4.3 m/s. `filmstrip.run({dir, dz, hold})` shows it, `tests/footwork.test.ts` guards it (stance, crossing, hip height, sliding).
 - The hand is described by shoulder angles and wrist angles, never by points in space: straight-line blends push arms through the body.
 - Elbow directions are relative to the chest. Local frames are left-handed: do cross products in world space.
