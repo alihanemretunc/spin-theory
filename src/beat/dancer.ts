@@ -130,7 +130,10 @@ export class Dancer {
   }
 
   // ---------------------------------------------------------------- evaluation
-  private near(t: number): [Key | null, Key | null] { const K = this.keys; if (!K.length || t < K[0].t) return [null, K[0] ?? null]; let a = 0, b = K.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (K[m].t <= t) a = m; else b = m - 1; } return [K[a], K[a + 1] ?? null]; }
+  /** a rally that starts here: nothing before this moment happened, and nobody walks until the ball is served */
+  hold = -1e9;
+  private near(t: number): [Key | null, Key | null] { const [a, b] = this.around(t); return a && a.t < this.hold - 1e-6 ? [null, this.keys.find(k => k.t >= this.hold - 1e-6) ?? null] : [a, b]; }
+  private around(t: number): [Key | null, Key | null] { const K = this.keys; if (!K.length || t < K[0].t) return [null, K[0] ?? null]; let a = 0, b = K.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (K[m].t <= t) a = m; else b = m - 1; } return [K[a], K[a + 1] ?? null]; }
   private wa = 0; private wb = 0;
   private blend(t: number, a: Key | null, b: Key | null): Dirs {
     const gap = a && b ? b.t - a.t : 2, C = this.cur, S = this.tmp, half = Math.min(0.44, gap * 0.52);
@@ -156,12 +159,12 @@ export class Dancer {
 
   /** the pose at song time t; `look` = what the eyes follow. `give` 0..1: the ball was missed, let the swing die */
   eval(t: number, look: THREE.Vector3, X: HumanPose, give = 0): void {
-    const d = this.d, [a, b] = this.near(t), P = this.blend(t, a, b), r = this.hipsAt(t, this.root), R = this.hand === 1, sg = this.sg;
+    const d = this.d, [a, b] = this.near(t), P = this.blend(t, a, b), tc = Math.max(t, this.hold), r = this.hipsAt(tc, this.root), R = this.hand === 1, sg = this.sg;
     // split step: a small hop as the other one hits
     let hop = 0; for (const h of this.hop) { const x = (t - h + 0.1) / 0.16; if (x > 0 && x < 1) hop = Math.max(hop, Math.sin(Math.PI * x)); if (h > t + 0.3) break; } r.y += 0.05 * hop - 0.02 * Math.sin(clamp((t - (this.lastHop(t) + 0.06)) / 0.2, 0, 1) * Math.PI);
     this.ground.set(r.x, 0, r.z);
     // ---- feet first: the hips never leave their reach
-    const fl = _fl, fr = _fr, A = this.foot(0, t, fl), B = this.foot(1, t, fr); fl.y += hop * 0.045; fr.y += hop * 0.045; const L = (d.thigh + d.shin) * 0.985;
+    const fl = _fl, fr = _fr, A = this.foot(0, tc, fl), B = this.foot(1, tc, fr); fl.y += hop * 0.045; fr.y += hop * 0.045; const L = (d.thigh + d.shin) * 0.985;
     // the hips may come down for a lunge, not to the floor; a foot that is still too far away comes along on its toes
     const low = d.pelvisY * 0.68; for (const f of [fl, fr]) { const s = f === fl ? -1 : 1, hx = r.x + s * sg * d.hipHalfWidth - f.x, hz = r.z - f.z, h = Math.hypot(hx, hz), y = Math.min(r.y, low) - d.ankleY - f.y - 0.05, far = Math.sqrt(Math.max(0.01, L * L - y * y)); if (h > far) { const q = (h - far) / h; f.x += hx * q; f.z += hz * q; f.y += Math.min(0.07, (h - far) * 0.6); } }
     for (const f of [fl, fr]) { const s = f === fl ? -1 : 1, hx = r.x + s * sg * d.hipHalfWidth - f.x, hz = r.z - f.z, h = Math.hypot(hx, hz); r.y = Math.max(low - 0.02, Math.min(r.y, Math.sqrt(Math.max(0.05, L * L - h * h)) + d.ankleY + f.y + 0.03)); }

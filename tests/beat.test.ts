@@ -53,3 +53,15 @@ describe('rally beat', () => {
   });
   it('the song has a shape', () => { expect(section(-8, 100).kick).toBe(false); expect(section(0, 100).kick).toBe(true); expect(section(40, 200).big).toBe(true); expect(section(180, 200).big).toBe(true); });
 });
+
+describe('rally beat: fair starts', () => {
+  it('after every miss the ball is served again from the opponent, with a full count and a full flight', () => {
+    let least = 9; for (const L of levels) for (const m of MODES) for (let p = 0; p < L.raw.phrases.length; p++) {
+      const r = new Run(L, m, () => {}, p), at = `${L.raw.id} ${m.id} rally ${p}`; const first = L.hits[r.first]; expect(first.who, at).toBe(1); expect(r.serveT - r.t, at).toBeCloseTo((p ? 4 : 8) * L.spb); expect((r.serveT - r.t) / m.speed, at).toBeGreaterThan(1.1); // seconds to get ready
+      const n = [...r.upcoming(1)][0]; if (!n) continue; expect(n.t, at).toBeGreaterThan(r.serveT); const see = (n.t - r.serveT) / m.speed; least = Math.min(least, see); expect(see, `${at}: time from serve to key`).toBeGreaterThan(0.29); expect(L.hits[r.first + 1].t, at).toBe(n.key === 'hop' ? L.hits[r.first + 1].t : n.t);
+      expect(r.press(n.key), `${at}: keys during the count do nothing`).toBeNull(); while (r.t < n.t) r.step(0.004); expect(['perfect', 'great'], at).toContain(r.press(n.key));
+    }
+    console.log(`shortest time from serve to key: ${(least * 1000).toFixed(0)} ms`);
+  });
+  it('out of hearts: go on from here, for practice', () => { const L = levels[2], r = new Run(L, MODES[1], () => {}, 5); while (r.state !== 'over') r.step(0.02); r.refill(); expect(r.state).toBe('play'); expect(r.phrase).toBe(5); expect(r.hearts).toBe(MODES[1].hearts); expect(r.t).toBeLessThan(r.serveT); });
+});

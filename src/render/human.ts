@@ -12,6 +12,7 @@
 //  - Racket hand: see getGripTransform() for the handle centre / blade orientation of the grip mesh.
 
 import * as THREE from 'three';
+import { cel, ink } from '../beat/cel';
 
 export interface HumanLooks {
   skin: string; hair: string; hairStyle: 0 | 1 | 2 | 3; beard?: 0 | 1 | 2;
@@ -890,8 +891,8 @@ export class HumanModel {
     if (ht && L.hairStyle !== 2) { hairMat.map = ht; hairMat.bumpMap = ht; hairMat.bumpScale = 1.2; }
     const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.5, metalness: 0 });
     this.mats.push(skinMat, clothMat, hairMat, shoeMat);
-    const flat = (o: { side?: THREE.Side } = {}) => { const m = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: toonSteps(), ...o }); this.mats.push(m); return m; };
-    const ink = L.toon ? inkMaterial(0.0055) : null; if (ink) this.mats.push(ink);
+    const lines = L.toon ? ink('#1b1020', 1.7, 0.006) : null; if (lines) this.mats.push(lines);
+    const flat = (cloth: number) => { const m = cel('#ffffff', { shade: '#a39ccf', vertexColors: true, cloth, rim: 0.55 }); this.mats.push(m); return m; };
 
     let tris = 0;
     const add = (g: Geo, m: THREE.Material, name: string) => {
@@ -906,10 +907,10 @@ export class HumanModel {
       mesh.castShadow = castShadow;
       mesh.receiveShadow = castShadow;
       this.meshes.push(mesh); if (face) this.faces.push(mesh);
-      if (ink) { const o = new THREE.SkinnedMesh(geo, ink); o.bind(this.skeleton, new THREE.Matrix4()); o.frustumCulled = false; if (mesh.morphTargetInfluences) o.morphTargetInfluences = mesh.morphTargetInfluences; this.group.add(o); }
+      if (lines) { geo.setAttribute('aInk', new THREE.BufferAttribute(new Float32Array(g.nv).fill(1), 1)); const o = new THREE.SkinnedMesh(geo, lines); o.bind(this.skeleton, new THREE.Matrix4()); o.frustumCulled = false; if (mesh.morphTargetInfluences) o.morphTargetInfluences = mesh.morphTargetInfluences; this.group.add(o); }
       this.group.add(mesh);
     };
-    if (L.toon) { add(gSkin, flat(), 'skin'); add(gCloth, flat({ side: THREE.DoubleSide }), 'clothes'); add(gShoe, flat(), 'shoes'); this.hideHead(true); } else {
+    if (L.toon) { add(gCloth, flat(0.22), 'clothes'); add(gShoe, flat(0.1), 'shoes'); } else {   // skin, head and hair: src/beat/hero.ts
     add(gSkin, skinMat, 'skin');
     add(gCloth, clothMat, 'clothes');
     add(gHair, hairMat, 'hair');
@@ -1257,7 +1258,7 @@ export class HumanModel {
       ];
       for (const t of [0.035, 0.08, 0.13, 0.18, 0.22]) sockR.push({ t: sockTop + t * k, add: 0.0032 * k });
       sockR.push({ t: Lt + Ls + 0.03 * k, add: 0.003 * k });
-      surf(gCloth, sockR.length - 1, colsK, (i, j, o) => legR(sockR[i].t, j / colsK * Math.PI * 2, o, sockR[i].add),
+      if (!L.toon) surf(gCloth, sockR.length - 1, colsK, (i, j, o) => legR(sockR[i].t, j / colsK * Math.PI * 2, o, sockR[i].add),
         (i, j, p, c) => {
           const tt = tOf(p) - sockTop;
           c.copy(sock).lerp(trim, 0.85 * sstep(0.012 * k, 0.016 * k, tt) * sstep(0.03 * k, 0.026 * k, tt));

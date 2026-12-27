@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { btn, clear, h, screens, segmented, slider, toggle } from '../dom';
 import { app } from '../../app';
 import { sfx } from '../../audio/sfx';
-import { AnimeHead, CAST, Mood } from '../../beat/anime';
+import { AnimeHead, CAST, Mood } from '../../beat/hero';
 import { Level, LevelInfo, loadIndex, loadLevel } from '../../beat/level';
 import { BeatPlay } from '../../beat/play';
 import { MODES, Run } from '../../beat/rules';

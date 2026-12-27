@@ -10,6 +10,8 @@ export const MODES: Mode[] = [
   { id: 'hard', label: 'Hard', speed: 1.18, hearts: 4, window: 0.15, great: 0.085, perfect: 0.047, soft: true, power: true, hop: true, strict: true, text: 'Faster. Power shots, and a split step with Space when the opponent hits.' },
   { id: 'pro', label: 'Pro', speed: 1.36, hearts: 3, window: 0.14, great: 0.08, perfect: 0.045, soft: true, power: true, hop: true, strict: true, text: 'Faster than the real players. Three hearts.' },
 ];
+/** beats of the opening, and of the count before every restart */
+export const INTRO = 8, COUNT = 4;
 export const POWER_SPEED = 14.2;
 
 export interface Note { t: number; key: Key; hit: number; state: 0 | 1 | 2; /** what the player did */ err: number }
@@ -31,27 +33,31 @@ export const PER_NOTE = { perfect: 300, great: 200, ok: 100, miss: 0, wrong: 0 }
 export class Run {
   notes: Note[]; hearts: number; combo = 0; best = 0; score = 0; count: Record<Grade, number> = { perfect: 0, great: 0, ok: 0, miss: 0, wrong: 0 }; tries = 1;
   /** song time; before 0 = count-in */
-  t: number; state: 'play' | 'broken' | 'over' | 'clear' = 'play'; phrase = 0; breakHit = -1; private breakT = 0; private next = 0;
+  t: number; /** until then the opponent holds the ball: the count before every start */ serveT = 0; /** hit that opens the rally (always the opponent's) */ first = 0;
+  state: 'play' | 'broken' | 'over' | 'clear' = 'play'; phrase = 0; breakHit = -1; private breakT = 0; private next = 0;
   constructor(public L: Level, public mode: Mode, private emit: (e: RuleEvent) => void = () => {}, start = 0) {
-    this.notes = notesFor(L, mode); this.hearts = mode.hearts; this.t = -8 * L.spb; if (start) this.jump(start);
+    this.notes = notesFor(L, mode); this.hearts = mode.hearts; this.t = -INTRO * L.spb; if (start) this.jump(start);
   }
-  /** first beat of the lead-in to a phrase, on a bar line */
-  leadIn(phrase: number): number { const h = this.L.hits[this.L.raw.phrases[phrase].hit], b = Math.floor((h.beat - 1.5) / 2) * 2; return phrase === 0 ? -8 * this.L.spb : b * this.L.spb; }
+  /** the opponent's hit a phrase starts with: every start is a ball served to you, never one already on its way */
+  opening(phrase: number): number { const h = this.L.raw.phrases[phrase].hit; return this.L.hits[h].who === 1 ? h : Math.max(0, h - 1); }
+  /** practice on from the rally where the hearts ran out */
+  refill() { this.hearts = this.mode.hearts; this.tries++; this.assisted = true; this.state = 'play'; this.jump(this.phrase); this.emit({ type: 'rewind', to: this.t }); }
+  assisted = false;
   private jump(phrase: number) {
-    const t = this.leadIn(phrase); this.t = t; this.phrase = phrase; const from = phrase === 0 ? -1 : this.L.hits[this.L.raw.phrases[phrase].hit].t - 1e-6;
-    // notes of the lead-in play themselves; the rest is open again
-    for (const n of this.notes) if (n.t >= from) { n.state = 0; n.err = 0; } else n.state = 1; this.next = this.notes.findIndex(n => n.state === 0); if (this.next < 0) this.next = this.notes.length;
+    this.first = this.opening(phrase); const from = this.L.hits[this.first].t; this.serveT = from; this.t = from - COUNT * this.L.spb; this.phrase = phrase;
+    // everything before the serve is done; the rest is open again
+    for (const n of this.notes) if (n.t > from + 1e-6) { n.state = 0; n.err = 0; } else n.state = 1; this.next = this.notes.findIndex(n => n.state === 0); if (this.next < 0) this.next = this.notes.length;
   }
   get duration() { return this.L.end; }
   get accuracy() { const n = this.count.perfect + this.count.great + this.count.ok + this.count.miss + this.count.wrong; return n ? (this.count.perfect + this.count.great * 0.8 + this.count.ok * 0.5) / n : 1; }
-  get rank() { const a = this.accuracy; return this.count.miss + this.count.wrong === 0 && a > 0.9 ? 'S' : a > 0.9 ? 'A' : a > 0.78 ? 'B' : a > 0.62 ? 'C' : 'D'; }
+  get rank() { const a = this.accuracy; if (this.assisted) return a > 0.62 ? 'C' : 'D'; return this.count.miss + this.count.wrong === 0 && a > 0.9 ? 'S' : a > 0.9 ? 'A' : a > 0.78 ? 'B' : a > 0.62 ? 'C' : 'D'; }
   /** the notes that are still coming, soonest first */
   *upcoming(max: number): Generator<Note> { for (let i = this.next, k = 0; i < this.notes.length && k < max; i++) if (this.notes[i].state === 0) { k++; yield this.notes[i]; } }
 
   /** dt in song time */
   step(dt: number) {
     if (this.state === 'over') return; this.t += dt;
-    if (this.state === 'broken') { if (this.t - this.breakT > 1.6 * this.L.spb) { if (this.hearts <= 0) { this.state = 'over'; this.emit({ type: 'over' }); } else { this.tries++; this.state = 'play'; this.jump(this.phrase); this.emit({ type: 'rewind', to: this.t }); } } return; }
+    if (this.state === 'broken') { if (this.t - this.breakT > 1.8 * this.L.spb) { if (this.hearts <= 0) { this.state = 'over'; this.emit({ type: 'over' }); } else { this.tries++; this.state = 'play'; this.jump(this.phrase); this.emit({ type: 'rewind', to: this.t }); } } return; }
     if (this.state === 'clear') return;
     const p = this.L.raw.phrases; while (this.phrase + 1 < p.length && this.t >= this.L.hits[p[this.phrase + 1].hit].t) { this.phrase++; this.emit({ type: 'phrase', n: this.phrase }); }
     while (this.next < this.notes.length) { const n = this.notes[this.next]; if (n.state !== 0) { this.next++; continue; } if (this.t <= n.t + this.mode.window) break; this.fail(n, 'miss'); this.next++; if ((this.state as string) !== 'play') return; }
@@ -63,7 +69,7 @@ export class Run {
   }
   /** a key press; `any` = mouse or touch, where only the side is known. `late` = how long ago it really happened (song time) */
   press(key: Key, any = false, late = 0): Grade | null {
-    if (this.state !== 'play') return null; const t = this.t - late, m = this.mode; let best: Note | null = null, d = 1e9;
+    if (this.state !== 'play' || this.t < this.serveT) return null; const t = this.t - late, m = this.mode; let best: Note | null = null, d = 1e9;
     for (let i = this.next; i < this.notes.length; i++) { const n = this.notes[i]; if (n.t > t + m.window) break; if (n.state !== 0 || (n.key === 'hop') !== (key === 'hop')) continue; const e = Math.abs(n.t - t); if (e <= m.window && e < d) { d = e; best = n; } }
     if (!best) return null; const h = this.L.hits[best.hit], side = h.p.x < 0 ? 'left' : 'right', right = key === best.key || (any && key === side);
     if (!right && m.strict) { this.fail(best, 'wrong'); return 'wrong'; }
