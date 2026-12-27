@@ -21,14 +21,14 @@ export class CharacterView {
   private gy = new THREE.Vector3();
   private err = new THREE.Vector3();
 
-  constructor(public profile: AthleteProfile, castShadow = true) {
+  constructor(public profile: AthleteProfile, castShadow = true, toon = false) {
     const L = profile.looks;
     const h = hash(profile.id + ':look');
     this.model = new HumanModel({
       skin: L.skin, hair: L.hair, hairStyle: L.hairStyle,
       beard: (h % 10 < 4 ? 0 : h % 10 < 7 ? 1 : 2) as 0 | 1 | 2,
       shirt: L.shirt, trim: L.trim, shorts: L.shorts, height: L.height,
-      build: BUILD[profile.style] ?? 0.5, seed: h,
+      build: toon ? 0.15 : BUILD[profile.style] ?? 0.5, seed: h, toon,
     }, castShadow);
     this.motion = new Motion(this.model.dims, profile.hand, h);
     this.group.add(this.model.group);

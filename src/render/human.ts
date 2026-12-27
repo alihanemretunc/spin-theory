@@ -19,6 +19,7 @@ export interface HumanLooks {
   height: number;           // metres, 1.65..1.92
   build?: number;           // 0 slim .. 1 stocky, default 0.5
   seed?: number;            // small deterministic facial variation
+  toon?: boolean;           // flat anime shading with ink outlines (the head is then drawn by src/beat/anime.ts)
 }
 /** Neutral segment lengths in metres, derived from height (the animation's IK uses these). */
 export interface HumanDims {
@@ -778,6 +779,19 @@ const hairTex = () => canvasTex('hair', 256, 256, (c, w, h) => {
 
 const IRIS = ['#3b2414', '#2a1a10', '#4a2e18', '#5b4426', '#3f4a37', '#40556a'];
 
+let _steps: THREE.DataTexture | null = null;
+/** three flat tones, as in a drawn cel */
+export function toonSteps(): THREE.DataTexture {
+  if (!_steps) { _steps = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255, 200, 200, 200, 255, 255, 255, 255, 255, 255, 255, 255, 255]), 4, 1, THREE.RGBAFormat); _steps.minFilter = _steps.magFilter = THREE.NearestFilter; _steps.needsUpdate = true; }
+  return _steps;
+}
+/** the ink line: the same shape, a little fatter, only its inside drawn */
+export function inkMaterial(width: number, color = '#0b0714'): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, fog: false });
+  m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n transformed += normalize(normal) * ${width.toFixed(4)};`); };
+  m.customProgramCacheKey = () => 'ink' + width; return m;
+}
+
 export class HumanModel {
   readonly group: THREE.Group;      // add to scene; do not move it - setPose uses world positions
   readonly dims: HumanDims;
@@ -876,6 +890,8 @@ export class HumanModel {
     if (ht && L.hairStyle !== 2) { hairMat.map = ht; hairMat.bumpMap = ht; hairMat.bumpScale = 1.2; }
     const shoeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.5, metalness: 0 });
     this.mats.push(skinMat, clothMat, hairMat, shoeMat);
+    const flat = (o: { side?: THREE.Side } = {}) => { const m = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: toonSteps(), ...o }); this.mats.push(m); return m; };
+    const ink = L.toon ? inkMaterial(0.0055) : null; if (ink) this.mats.push(ink);
 
     let tris = 0;
     const add = (g: Geo, m: THREE.Material, name: string) => {
@@ -890,12 +906,14 @@ export class HumanModel {
       mesh.castShadow = castShadow;
       mesh.receiveShadow = castShadow;
       this.meshes.push(mesh); if (face) this.faces.push(mesh);
+      if (ink) { const o = new THREE.SkinnedMesh(geo, ink); o.bind(this.skeleton, new THREE.Matrix4()); o.frustumCulled = false; if (mesh.morphTargetInfluences) o.morphTargetInfluences = mesh.morphTargetInfluences; this.group.add(o); }
       this.group.add(mesh);
     };
+    if (L.toon) { add(gSkin, flat(), 'skin'); add(gCloth, flat({ side: THREE.DoubleSide }), 'clothes'); add(gShoe, flat(), 'shoes'); this.hideHead(true); } else {
     add(gSkin, skinMat, 'skin');
     add(gCloth, clothMat, 'clothes');
     add(gHair, hairMat, 'hair');
-    add(gShoe, shoeMat, 'shoes');
+    add(gShoe, shoeMat, 'shoes'); }
     this.triangles = tris;
 
     this.setPose(this.standingPose(new THREE.Vector3(), new THREE.Vector3(0, 0, 1)));
@@ -905,6 +923,9 @@ export class HumanModel {
 
   // -------------------------------------------------------------------------------------------
   // posing
+
+  /** head centre and direction in the world (after setPose) */
+  headAt(pos: THREE.Vector3, rot: THREE.Quaternion) { pos.copy(this.solver.P[HEAD]); rot.copy(this.solver.Q[HEAD]); }
 
   /** First-person view: the own head is not drawn (it would sit in front of the eyes). */
   hideHead(on: boolean) { this.solver.S[HEAD] = on ? 1e-4 : 1; }
