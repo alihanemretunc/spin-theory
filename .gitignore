@@ -6,6 +6,3 @@ out/
 sim-report.json
 sim-gap.json
 .claude/
-
-# real rallies converted from research data: kept on this computer only
-src/pov/data/

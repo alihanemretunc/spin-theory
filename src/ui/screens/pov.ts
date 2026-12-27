@@ -29,7 +29,7 @@ export async function showProRally() {
     h('p', { class: 'note' }, 'Real points from professional matches, seen through the eyes of a player. First you watch, then it is your turn. Hit where the pro hit and the real rally goes on; choose something else and the opponent answers live.'),
     h('div', { class: 'pov-speed' }, h('span', null, 'Speed'), segmented(SPEEDS.map((_, i) => ({ value: i, label: pct(i) })), store.speed, v => { store.speed = v; keep(); }), h('span', { class: 'note' }, 'Slow speeds show the spin and the pro\'s target. At 100% you are on your own.')),
     h('div', { class: 'pov-list' }, ...cards),
-    h('p', { class: 'note' }, 'Ball, spin and body data: TT4D (Berkeley, ACM MM 2026), measured from match videos. Racket angles are worked out from the ball.')));
+    h('p', { class: 'note' }, 'Ball, spin and body data: ', h('a', { href: 'https://nimsi123.github.io/tt4d/', target: '_blank', rel: 'noopener' }, 'TT4D (ACM MM 2026)'), ', measured from match videos, adapted, CC BY-NC-SA 4.0, non-commercial use only. Racket angles are worked out from the ball.')));
   screens.show({ el, onKey: e => { if (e.code === 'Escape') { showMainMenu(); return true; } return false; } });
 }
 

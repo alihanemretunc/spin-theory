@@ -1,5 +1,5 @@
 // A real rally, reconstructed from match video: the ball as shots of the game's own physics, both players as joints.
-// Files are made by tools/pov; they stay on the computer that made them (see docs/HANDOFF.md).
+// Files are made by tools/pov; terms and credit in data/README.md (non-commercial).
 
 import { BallState, Path, SURFACE_Y, TABLE, predict } from '../engine/physics';
 import { V3 } from '../engine/math';
@@ -69,7 +69,7 @@ export const spinName = (top: number) => (top > 200 ? 'heavy topspin' : top > 60
 export const onHalf = (l: { x: number; z: number }) => Math.abs(l.x) <= TABLE.halfW && l.z < 0 && l.z >= -TABLE.halfL;
 export { SURFACE_Y };
 
-/** Rally files on this computer; none in the public version. */
+/** All rally files in data/. */
 export async function loadRallies(): Promise<RawRally[]> {
   const files = import.meta.glob('./data/*.json', { import: 'default' }) as Record<string, () => Promise<RawRally[]>>;
   return (await Promise.all(Object.values(files).map(f => f()))).flat();

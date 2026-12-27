@@ -51,6 +51,7 @@ Press **G** after a point you won to celebrate it (gamepad: Y).
 
 ## What's inside
 
+- **Pro Rally (prototype).** Real professional points in first person: watch a rally through a player's eyes, then play it yourself. Play like the pro and the real rally goes on; choose something else and the opponent answers live.
 - **Career.** Create a player and climb the world ranking across Club, Regional, Contender, Star, Champions and Masters events, up to the World Circuit Finals.
   - Your rival, Kai Varga, plays you with a Thompson-sampling bandit. It keeps Beta posteriors for which placements and serves beat *you*, and it keeps them between matches.
   - The **Rival Dossier** shows what Kai has learned about you so far.
@@ -96,6 +97,10 @@ The tests cover:
 - difficulty: simulated beginners with human reaction times play whole matches on Easy and Normal, and one completes the lesson
 
 `npm run test` needs about half a minute. `npm run build` writes the desktop build to `dist/`.
+
+## Rally data
+
+Pro Rally uses adapted data from [TT4D](https://nimsi123.github.io/tt4d/) (ACM Multimedia 2026), for non-commercial use only; see [src/pov/data/README.md](src/pov/data/README.md).
 
 ## Sound credits
 
