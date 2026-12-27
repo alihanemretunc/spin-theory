@@ -162,7 +162,9 @@ export class Dancer {
     this.ground.set(r.x, 0, r.z);
     // ---- feet first: the hips never leave their reach
     const fl = _fl, fr = _fr, A = this.foot(0, t, fl), B = this.foot(1, t, fr); fl.y += hop * 0.045; fr.y += hop * 0.045; const L = (d.thigh + d.shin) * 0.985;
-    for (const f of [fl, fr]) { const s = f === fl ? -1 : 1, hx = r.x + s * sg * d.hipHalfWidth - f.x, hz = r.z - f.z, h = Math.hypot(hx, hz); r.y = Math.min(r.y, Math.sqrt(Math.max(0.05, L * L - h * h)) + d.ankleY + f.y + 0.03); }
+    // the hips may come down for a lunge, not to the floor; a foot that is still too far away comes along on its toes
+    const low = d.pelvisY * 0.68; for (const f of [fl, fr]) { const s = f === fl ? -1 : 1, hx = r.x + s * sg * d.hipHalfWidth - f.x, hz = r.z - f.z, h = Math.hypot(hx, hz), y = Math.min(r.y, low) - d.ankleY - f.y - 0.05, far = Math.sqrt(Math.max(0.01, L * L - y * y)); if (h > far) { const q = (h - far) / h; f.x += hx * q; f.z += hz * q; f.y += Math.min(0.07, (h - far) * 0.6); } }
+    for (const f of [fl, fr]) { const s = f === fl ? -1 : 1, hx = r.x + s * sg * d.hipHalfWidth - f.x, hz = r.z - f.z, h = Math.hypot(hx, hz); r.y = Math.max(low - 0.02, Math.min(r.y, Math.sqrt(Math.max(0.05, L * L - h * h)) + d.ankleY + f.y + 0.03)); }
     this.arm(t, P, a, b);
     const k = give < 1 ? Math.max(a ? smooth(1 - (t - a.t) / 0.17) : 0, b ? smooth(1 - (b.t - t) / 0.17) : 0) : 0, q = a && b ? (t - a.t < b.t - t ? a : b) : a ?? b; let fixW = 0; if (q && give < 1) { // the height is adapted over the whole stroke, the last centimetres only around the hit
       const far = Math.abs(t - q.t), ky = smooth(1 - far / 0.42), f = _f.set(q.fix.x * k, q.fix.y * Math.max(k, ky), q.fix.z * k); fixW = Math.max(k, ky * 0.8); this.wrist.add(f); this.blade.add(f); }

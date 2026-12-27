@@ -5,7 +5,7 @@ import { BallState, Path, SURFACE_Y, TABLE, predict } from '../engine/physics';
 import { V3 } from '../engine/math';
 
 export interface RawShot { t: number; who: 0 | 1; T: number; p: number[]; v: number[]; w: number[]; land: [number, number] | null; top: number; side: number }
-export interface RawRally { id: string; start: number; fps: number; hand: (1 | -1)[]; shots: RawShot[]; frames: number; /** [far, near], int16 millimetres, base64 */ bodies: string[] }
+export interface RawRally { id: string; start: number; title?: string; event?: string; fps: number; hand: (1 | -1)[]; shots: RawShot[]; frames: number; /** [far, near], int16 millimetres, base64 */ bodies: string[] }
 
 export type Kind = 'attack' | 'touch';
 export interface Shot {

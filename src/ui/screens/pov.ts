@@ -6,7 +6,7 @@ import { sfx } from '../../audio/sfx';
 import { PovSession } from '../../pov/session';
 import { PovGame, SPEEDS } from '../../pov/game';
 import { RawRally, Rally, loadRallies } from '../../pov/rally';
-import { showMainMenu } from './menu';
+import { showBeat } from './beat';
 
 let list: RawRally[] | null = null, now: PovSession | null = null;
 const KEY = 'spin-theory-pov';
@@ -20,17 +20,17 @@ export async function showProRally() {
     const seats = ([1, 0] as const).map(s => new Rally(raw, s)).sort((a, b) => +b.won - +a.won), top = Math.max(...raw.shots.map(s => Math.hypot(...s.v))) * 3.6, last = seats[0].end, best = store.best[raw.id];
     return h('div', { class: 'pov-card' },
       h('div', { class: 'pov-num' }, String(i + 1)),
-      h('div', { class: 'pov-info' }, h('b', null, `${raw.shots.length} shots in ${last.toFixed(1)} seconds`), h('span', null, `fastest ball ${Math.round(top)} km/h${best !== undefined ? ` · your best: ${pct(best)} speed` : ''}`),
+      h('div', { class: 'pov-info' }, h('b', null, raw.title ?? 'A real rally'), h('span', null, `${raw.event ?? ''} · ${raw.shots.length} shots in ${last.toFixed(1)} s · fastest ball ${Math.round(top)} km/h${best !== undefined ? ` · your best: ${pct(best)} speed` : ''}`),
         h('a', { href: `https://www.youtube.com/watch?v=${raw.id}&t=${Math.max(0, raw.start - 1)}s`, target: '_blank', rel: 'noopener' }, 'the original on YouTube')),
       ...seats.map(r => btn(r.won ? 'Be the winner' : 'Be the loser', () => play(i, r.seat, 'watch', true), { sub: `${r.mine} ${r.mine === 1 ? 'ball' : 'balls'} to play${r.hands[0] < 0 ? ' · left-handed' : ''}`, cls: r.won ? 'primary' : '' })));
   });
   const el = h('div', { class: 'screen overlay' }, h('div', { class: 'panel pov-panel' },
-    h('div', { class: 'panel-head' }, h('h1', null, 'Pro Rally', h('span', { class: 'pov-tag' }, 'PROTOTYPE')), btn('Back', () => showMainMenu(), { cls: 'ghost', hotkey: 'Esc' })),
-    h('p', { class: 'note' }, 'Real points from professional matches, seen through the eyes of a player. First you watch, then it is your turn. Hit where the pro hit and the real rally goes on; choose something else and the opponent answers live.'),
+    h('div', { class: 'panel-head' }, h('h1', null, 'First-person rallies', h('span', { class: 'pov-tag' }, 'PROTOTYPE')), btn('Back', () => void showBeat(), { cls: 'ghost', hotkey: 'Esc' })),
+    h('p', { class: 'note' }, 'Real points from WTT Champions matches, seen through the eyes of a player. First you watch, then it is your turn. Hit where the pro hit and the real rally goes on; choose something else and the opponent answers live.'),
     h('div', { class: 'pov-speed' }, h('span', null, 'Speed'), segmented(SPEEDS.map((_, i) => ({ value: i, label: pct(i) })), store.speed, v => { store.speed = v; keep(); }), h('span', { class: 'note' }, 'Slow speeds show the spin and the pro\'s target. At 100% you are on your own.')),
     h('div', { class: 'pov-list' }, ...cards),
     h('p', { class: 'note' }, 'Ball, spin and body data: ', h('a', { href: 'https://nimsi123.github.io/tt4d/', target: '_blank', rel: 'noopener' }, 'TT4D (ACM MM 2026)'), ', measured from match videos, adapted, CC BY-NC-SA 4.0, non-commercial use only. Racket angles are worked out from the ball.')));
-  screens.show({ el, onKey: e => { if (e.code === 'Escape') { showMainMenu(); return true; } return false; } });
+  screens.show({ el, onKey: e => { if (e.code === 'Escape') { void showBeat(); return true; } return false; } });
 }
 
 function play(i: number, seat: 0 | 1, mode: 'watch' | 'play', then = false) {

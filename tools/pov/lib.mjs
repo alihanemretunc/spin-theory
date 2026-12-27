@@ -2,7 +2,7 @@
 import { createServer } from 'vite';
 export const srv = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error' });
 export const { solveShot } = await srv.ssrLoadModule('/src/engine/stroke.ts');
-export const { stepBall, TABLE, NET, SURFACE_Y, spinComponents, PHYS } = await srv.ssrLoadModule('/src/engine/physics.ts');
+export const { stepBall, TABLE, NET, SURFACE_Y, spinComponents, PHYS, predict } = await srv.ssrLoadModule('/src/engine/physics.ts');
 export const V = a => ({ x: a[0], y: a[1], z: a[2] }), R3 = v => Math.round(v * 1000) / 1000;
 
 /** ball positions at the given times, plus what the flight touched */

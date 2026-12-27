@@ -51,7 +51,7 @@ export class Arena {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.camera.updateProjectionMatrix(); this.takeover?.resize(w, h);
   }
 
   setShadows(on: boolean) {
@@ -294,5 +294,7 @@ export class Arena {
     this.screenTex.needsUpdate = true;
   }
 
-  render() { this.renderer.render(this.scene, this.camera); }
+  /** another world on the same canvas (Rally Beat); null = the arena */
+  takeover: { render(): void; resize(w: number, h: number): void } | null = null;
+  render() { if (this.takeover) this.takeover.render(); else this.renderer.render(this.scene, this.camera); }
 }

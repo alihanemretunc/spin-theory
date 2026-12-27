@@ -1,6 +1,6 @@
 // Builds the levels of Rally Beat: one endless rally out of the real shots of a match, every hit on the beat.
 //   node tools/beat/level.mjs fits.json strokes.json src/beat/data
-import fs from 'fs'; import { V, R3, fly, fit, solveShot, spinComponents, srv } from '../pov/lib.mjs';
+import fs from 'fs'; import { V, R3, fly, fit, solveShot, predict, srv } from '../pov/lib.mjs';
 const [, , FITS, STROKES, OUT] = process.argv, fits = JSON.parse(fs.readFileSync(FITS)), lib = JSON.parse(fs.readFileSync(STROKES));
 const LEVELS = [
   { id: 'karlsson-jha', event: 'WTT Champions Macao 2022', round: 'Round of 32', a: 'Kristian Karlsson', b: 'Kanak Jha', bpm: 104, hits: 72, from: [['c8ZZ2i2_xmo', 0, 2000]] },
@@ -37,16 +37,17 @@ for (const L of LEVELS) {
   while (hits.length < L.hits && n < 400) { if (order.length) { const r = order.shift(); add(r, false); } else { pass++; const r = pass % 3 ? best[Math.floor(rnd() * best.length)] : all[Math.floor(rnd() * all.length)]; if (phrases.at(-1).start !== r[0].start) add(r, false); } n++; }
   while (hits.length > L.hits || hits.at(-1).who !== 0) hits.pop(); // the last hit is yours
   // link shots: from the last contact of a phrase to the first contact of the next one
-  let worst = 0, links = 0;
+  let worst = 0, links = 0, mended = 0;
   hits.forEach((h, i) => {
     const m = hits[i + 1], dir = h.who === 0 ? -1 : 1; if (!m) { const s = solveShot(V(h.p), { x: -0.62 * Math.sign(h.p[0] || 1), z: -1.2 }, 17, 300, 0, 'rally', 1); h.v = [s.v.x, s.v.y, s.v.z]; const d = Math.hypot(s.v.x, s.v.z); h.w = [300 * s.v.z / d, 0, -300 * s.v.x / d]; h.T = beatT * 2; h.top = 300; return; }
-    const gap = fly(h.p, [...h.v, ...h.w], [h.T]).at[0], miss = Math.hypot(...gap.map((v, k) => v - m.p[k])); if (!h.link && miss < 0.02) return;
+    // as the game will fly it, net and edges included
+    const flown = (v, w, T) => { const q = predict({ p: V(h.p), v: V(v), w: V(w.map(x => Math.round(x))) }, T + 0.3, i === 0 ? 3 : 2).samples, e = q[Math.min(q.length - 1, Math.round(T * 240))].p; return Math.hypot(e.x - m.p[0], e.y - m.p[1], e.z - m.p[2]); }; if (!h.link && flown(h.v, h.w, h.T) < 0.08) return; if (!h.link) mended++;
     let b = null; const flat = Math.hypot(m.p[0] - h.p[0], m.p[2] - h.p[2]);
     for (const wide of [false, true]) { if (b?.land && b.e < 0.03) break;
       for (const T of h.link ? (wide ? [0.8, 1, 1.25, 1.5, 1.9, 2.3] : [0.9, 1.1, 1.35, 1.7]).map(k => k * Math.max(beatT, flat / 13)) : wide ? [h.T, h.T * 1.2, h.T * 1.45, h.T * 1.8] : [h.T]) for (const top0 of wide ? [320, 140, -40] : [220, 60]) {
         const st = []; for (const z of wide ? [0.35, 0.55, 0.75, 0.95, 1.15, 1.3] : [0.6, 0.85, 1.05, 1.25]) for (const f of wide ? [0.4, 0.6, 0.8] : [0.55, 0.75]) for (const q of wide ? [0.9, 1.2, 1.5] : [1.15]) { const x = Math.max(-0.7, Math.min(0.7, h.p[0] + (m.p[0] - h.p[0]) * f)); const s = solveShot(V(h.p), { x, z: dir * z }, flat / T * q, top0, 0, 'rally', -dir), d = Math.hypot(s.v.x, s.v.z); if (s.ok) st.push([s.v.x, s.v.y, s.v.z, top0 * s.v.z / d, 0, -top0 * s.v.x / d]); }
         if (!st.length) continue; const r = fit(h.p, [T], [null], m.p, dir, false, st.slice(0, 24), [top0, 0]), g = fly(h.p, r.u, [T]), e = Math.hypot(...g.at[0].map((v, k) => v - m.p[k])), ev = g.ev, legal = ev.length === 1 && ev[0].side === dir && Math.abs(ev[0].x) < 0.75 && g.net > 0.015;
-        const c = e * 10 + (legal ? 0 : 50) + Math.abs(T / beatT - 1.1) * 0.4; if (!b || c < b.c) b = { c, u: r.u, T, e, land: legal ? [ev[0].x, ev[0].z] : null, top: top0 };
+        const c = e * 10 + (legal && flown(r.u.slice(0, 3), r.u.slice(3), T) < 0.1 ? 0 : 50) + Math.abs(T / beatT - 1.1) * 0.4; if (!b || c < b.c) b = { c, u: r.u, T, e, land: legal ? [ev[0].x, ev[0].z] : null, top: top0 };
       } }
     if (!b?.land) throw Error(`no legal link in ${L.id} after hit ${i}: ${h.key} ${h.p.map(R3)} -> ${m.key} ${m.p.map(R3)} link ${h.link} e ${b?.e}`);
     h.v = b.u.slice(0, 3); h.w = b.u.slice(3); h.T = b.T; h.land = b.land; h.top = b.top; if (h.link) links++; worst = Math.max(worst, b.e);
@@ -59,6 +60,6 @@ for (const L of LEVELS) {
     hits: hits.map(h => { const sp = Math.hypot(...h.v); return { w: h.who, b: h.b, T: R3(h.T), p: h.p.map(R3), v: h.v.map(R3), s: h.w.map(x => Math.round(x)), k: keys.indexOf(h.key), n: sp < 7 && h.top < 170 ? 't' : 'a', top: h.top, ph: h.ph }; }) };
   fs.writeFileSync(`${OUT}/${L.id}.json`, JSON.stringify(out));
   const mine = out.hits.filter(h => h.w === 0), wing = mine.filter(h => out.info[h.k][0]).length; index.push({ id: L.id, event: L.event, round: L.round, a: L.a, b: L.b, bpm: L.bpm, tempo: out.tempo, real: real.size, hits: mine.length, beats: beat, videos: [...new Map(out.phrases.map(p => [p.id, p.start])).entries()] });
-  console.log(L.id, `${real.size} real shots, ${out.hits.length} hits in ${beat} beats = ${(beat * 60 / L.bpm).toFixed(0)} s, ${links} links (worst ${(worst * 100).toFixed(1)} cm), ${off} off-beat, yours ${mine.length}: fh ${wing}, touch ${mine.filter(h => h.n === 't').length}, fast ${mine.filter(h => Math.hypot(...h.v) > 14).length}; real tempo ${out.tempo}; ${(fs.statSync(`${OUT}/${L.id}.json`).size / 1024).toFixed(0)} KB`);
+  console.log(L.id, `${real.size} real shots, ${out.hits.length} hits in ${beat} beats = ${(beat * 60 / L.bpm).toFixed(0)} s, ${links} links (worst ${(worst * 100).toFixed(1)} cm), ${mended} mended, ${off} off-beat, yours ${mine.length}: fh ${wing}, touch ${mine.filter(h => h.n === 't').length}, fast ${mine.filter(h => Math.hypot(...h.v) > 14).length}; real tempo ${out.tempo}; ${(fs.statSync(`${OUT}/${L.id}.json`).size / 1024).toFixed(0)} KB`);
 }
 fs.writeFileSync(`${OUT}/index.json`, JSON.stringify(index)); await srv.close(); process.exit(0);
