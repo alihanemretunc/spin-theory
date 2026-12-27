@@ -87,12 +87,12 @@ export class BeatPlay {
     const cur = i >= 0 ? H[i] : null, open = cur && cur.who === 0 && !broken && this.noteOf(cur.i)?.state === 0; let ball = Math.max(0, i), over = false, bt = t;
     if (broken && R.breakHit > 0) { ball = R.breakHit - 1; over = true; const q = H[R.breakHit]; bt = q.t + Math.max(0, t - q.t); }
     if (open && i > 0) { L.ball(i - 1, cur!.t, false, this.b); const x = Math.min(1, (t - cur!.t) / this.mode.window); this.b.z += 0.16 * x; this.b.y -= 0.05 * x; }
-    else { L.ball(ball, bt, over, this.b); if (this.lagHit === i && this.lagT < 0.12) { this.lagT += dt; const w = 1 - smooth(this.lagT / 0.12), p = H[i].p; this.b.lerp(_c.set(p.x, p.y, p.z), w); } }
+    else { L.ball(ball, bt, over, this.b); if (i >= 0 && this.lagHit === i && this.lagT < 0.12) { this.lagT += dt; const w = 1 - smooth(this.lagT / 0.12), p = H[i].p; this.b.lerp(_c.set(p.x, p.y, p.z), w); } }
     if (cur && cur.bounce && this.bounced < i && !open && t >= cur.t + (cur.next - cur.t) * cur.bounce.u && !broken) { this.bounced = i; this.stage.bounce(cur.bounce.x, cur.bounce.z, cur.who ? this.colorAfter(i) : THEMES[L.raw.id].b); sfx.bounce(5, cur.bounce, 0.35); }
     const col = i >= 0 && H[i].who === 1 ? this.colorAfter(i) : '#ffffff'; this.stage.setBall(this.b, col, t > -2.5 * L.spb && !(R.state === 'clear' && t > L.end + 0.8), dt);
     // ---- players
     if (this.moodT > 0 && (this.moodT -= dt) <= 0) this.mood = R.combo >= 10 ? 'fierce' : 'calm'; const stopT = broken ? Math.min(t, this.breakAt + 0.12) : t, win = R.state === 'clear' ? smooth((t - L.end) / 0.5) : 0, lose = broken ? smooth((t - this.breakAt) / 0.4) : 0;
-    this.dm.eval(stopT, this.b, this.X[0], broken ? 1 : 0); this.dop.eval(t, this.b, this.X[1], broken ? 1 : 0); if (win > 0) victory(this.X[0], this.dm.blade, L.raw.hands[0], win, this.time); if (lose > 0) slump(this.X[0], lose);
+    const intro = t < -2.4 * L.spb && R.tries === 1; this.dm.eval(stopT, intro ? _e.set(0.5, 1.45, -1) : this.b, this.X[0], broken ? 1 : 0); this.dop.eval(t, intro ? _e.set(-0.3, 1.45, 1) : this.b, this.X[1], broken ? 1 : 0); if (win > 0) victory(this.X[0], this.dm.blade, L.raw.hands[0], win, this.time); if (lose > 0) slump(this.X[0], lose);
     this.me.place(this.X[0], this.dm.blade, dt, this.mood); this.op.place(this.X[1], this.dop.blade, dt, R.state === 'clear' ? 'hurt' : broken ? 'smile' : cur && cur.who === 1 && t - cur.t < 0.25 ? 'shout' : 'fierce');
     // ---- cues
     let hit: Note | null = null, hop: Note | null = null; for (const n of R.upcoming(6)) { if (n.key === 'hop') hop ??= n; else hit ??= n; } const vis = R.state === 'play' && t > -6 * L.spb;
@@ -120,10 +120,11 @@ export class BeatPlay {
     }
     if (this.rig === 9) { const u = smooth((t - this.breakAt) / (1.5 * this.L.spb)); p.set(g.x - 1.3 + u * 0.5, 1.25, g.z - 1.75); l.set(g.x, 1.12, g.z); f = 48; ease = 0.32; }
     else if (this.rig === 8) { const a = -2.5 + (t - this.L.end) * 0.35; p.set(g.x + Math.sin(a) * 2.5, 1.05, g.z + Math.cos(a) * 2.5); l.set(g.x, 1.2, g.z); f = 52; ease = 0.8; }
-    else if (this.rig === 1) { p.set(x * 0.72 - 0.85, 1.42, z + 2.35); l.set(x * 0.2 + hx * 0.12, 0.98, -0.5); f = 64; }
+    else if (this.rig === 1) { p.set(x * 0.72 - 1.15, 1.5, z + 2.3); l.set(x * 0.25 + hx * 0.15 + 0.12, 0.95, -0.5); f = 64; }
     else if (this.rig === 2) { p.set(x * 0.4, 3.1, z + 2.9); l.set(x * 0.15, 0.75, 0.1); f = 56; }
-    else if (this.rig === 3) { p.set(x * 0.7 + 1.35, 1.62, z + 2.2); l.set(x * 0.22 + hx * 0.12, 0.95, -0.45); f = 63; }
-    else { p.set(x * 0.62, 1.95, z + 2.75); l.set(x * 0.2 + hx * 0.14, 0.92, -0.5); f = 60; }
+    else if (this.rig === 3) { p.set(x * 0.7 + 1.45, 1.7, z + 2.15); l.set(x * 0.25 + hx * 0.15 - 0.12, 0.92, -0.45); f = 63; }
+    else { p.set(x * 0.62 + 0.7, 2.2, z + 2.65); l.set(x * 0.22 + hx * 0.16, 0.86, -0.4); f = 60; }
+    if (this.stage.camera.aspect < 1 && this.rig < 4) { p.x = x + (p.x - x) * 0.35; l.x = x * 0.75; } // a narrow screen: stay right behind him
     this.rigT += dt; const u = snap ? 1 : smooth(this.rigT / ease); if (u >= 1) { C.pos.copy(p); C.look.copy(l); C.fov = f; } else { C.pos.lerpVectors(this.from.p, p, u); C.look.lerpVectors(this.from.l, l, u); C.fov = this.from.f + (f - this.from.f) * u; if (this.rig < 4) C.pos.y += Math.sin(u * Math.PI) * 0.22; }
   }
   private camX = 0; private camZ = 2; private camB = 0;
@@ -132,7 +133,7 @@ export class BeatPlay {
       const R = this.run; if (R.state === 'play') { R.t = Math.max(-8 * this.L.spb, R.t - 2 * this.L.spb); for (const n of R.notes) if (n.t > R.t && n.t <= R.t + 2 * this.L.spb && n.state === 1) { /* already played: stays done */ } this.idx = this.L.at(R.t); this.bounced = this.idx; } this.origin = this.clock.now() - this.lag - R.t / this.mode.speed; this.startMusic(); this.music.setVolume(this.opt.music); } }
   dispose() { this.stop(); this.off.forEach(f => f()); this.music.stop(); this.el.remove(); app.arena.takeover = null; this.me.dispose(); this.op.dispose(); this.stage.dispose(); }
 }
-const _a = v3(), _c = v3(), _p = v3(), _l = v3();
+const _a = v3(), _c = v3(), _p = v3(), _l = v3(), _e = v3();
 
 /** both arms up, chest out */
 function victory(X: HumanPose, blade: THREE.Vector3, hand: 1 | -1, k: number, t: number) {

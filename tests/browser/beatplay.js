@@ -1,0 +1,10 @@
+// Dev tool: plays Rally Beat by itself, frame by frame, without sound clock.  const Q = await import('/tests/browser/beatplay.js'); await Q.go({ level: 0, mode: 1 }); Q.to(8)
+const W = ms => new Promise(r => setTimeout(r, ms)), B = t => [...document.querySelectorAll('#ui button')].filter(b => b.textContent.trim().startsWith(t));
+export let S = null; let fake = 0;
+export async function menu() { window.__errs ??= (addEventListener('error', e => window.__errs.push(e.message)), addEventListener('unhandledrejection', e => window.__errs.push(String(e.reason))), []); document.querySelector('.title-screen')?.click(); await W(300); if (B('Rally Beat').length) B('Rally Beat')[0].click(); await W(900); }
+export async function go(o = {}) {
+  const { level = 0, mode = 1, story = false } = o; localStorage.setItem('spin-theory-beat', JSON.stringify({ mode, best: {}, seen: {}, music: 0.55, offset: 0, story, lite: !!o.lite })); await menu(); if (level) { document.querySelectorAll('.rb-card')[level].click(); await W(100); } document.querySelector('.rb-play').click(); await W(900);
+  const url = performance.getEntriesByType('resource').map(e => e.name).filter(n => n.includes('screens/beat')).pop(), M = await import(url); S = () => M.beatPlay(); const s = S(); if (!s) return 'no session'; s.__f = s.frame.bind(s); s.frame = () => {}; fake = s.origin + s.run.t / s.mode.speed + s.lag; s.clock.now = () => fake; s.clock.at = () => fake; s.origin = fake - s.lag - s.run.t / s.mode.speed; return s.run.notes.length;
+}
+/** play on to song time t; err = timing error, skip = misses note number n */
+export function to(t, o = {}) { const s = S(); let n = 0; while (s.run.t < t && (s.run.state !== 'over' || o.over) && !s.ended && n++ < 20000) { if (!o.idle) for (const q of s.run.upcoming(2)) if (s.run.t >= q.t + (o.err ?? 0) - 0.008 && o.skip !== q.hit) s.press(q.key); fake += 1 / 60; s.__f(1 / 60); if (s.run.state !== 'play' && s.run.t > t) break; } window.__app.arena.render(); return { t: +s.run.t.toFixed(2), state: s.run.state, combo: s.run.combo, score: s.run.score, hearts: s.run.hearts, errs: window.__errs }; }

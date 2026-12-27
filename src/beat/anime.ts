@@ -11,7 +11,7 @@ export type Hair = 'spikes' | 'swept' | 'long' | 'short' | 'crown' | 'flame' | '
 export interface Cast { id: string; name: string; skin: string; hair: string; tip: string; style: Hair; eye: string; shirt: string; trim: string; shorts: string; height: number; band?: string; beard?: string; glasses?: boolean }
 
 export const CAST: Record<string, Cast> = {
-  aren: { id: 'aren', name: 'Aren', skin: '#f3c7a0', hair: '#20243f', tip: '#38e1ff', style: 'spikes', eye: '#22c5ee', shirt: '#f4f7ff', trim: '#18b6e8', shorts: '#1b2350', height: 1.77, band: '#ff3d81' },
+  aren: { id: 'aren', name: 'Aren', skin: '#f3c7a0', hair: '#20243f', tip: '#38e1ff', style: 'spikes', eye: '#22c5ee', shirt: '#dfe7f7', trim: '#18b6e8', shorts: '#1b2350', height: 1.77, band: '#ff3d81' },
   henrik: { id: 'henrik', name: 'Coach Henrik', skin: '#eec3a2', hair: '#c9ced8', tip: '#ffffff', style: 'grey', eye: '#5b7fa6', shirt: '#24466b', trim: '#ffd23f', shorts: '#1d2433', height: 1.84, beard: '#c9ced8', glasses: true },
   sol: { id: 'sol', name: 'Sol', skin: '#f0bd92', hair: '#ff8a1f', tip: '#ffe27a', style: 'flame', eye: '#ff9d2e', shirt: '#ff6b2c', trim: '#ffe27a', shorts: '#3a1530', height: 1.8 },
   volt: { id: 'volt', name: 'Volt', skin: '#f6d2b3', hair: '#ffe14a', tip: '#ffffff', style: 'crown', eye: '#3a6bff', shirt: '#2d3cff', trim: '#ffe14a', shorts: '#141a4a', height: 1.76 },
@@ -91,7 +91,7 @@ export class AnimeHead {
     for (const [ring, n, y] of [[0, 1, 0.98], [1, 6, 0.82], [2, 10, 0.5], [3, 9, 0.1]] as const) for (let i = 0; i < n; i++) {
       const a = (i + (ring % 2) * 0.5) / n * Math.PI * 2, x = Math.sin(a), z = -Math.cos(a), out = Math.sqrt(1 - y * y); if (ring === 3 && z > -0.1) continue; if (ring === 2 && z > 0.72) continue;
       const at = v3(x * out, y, z * out), up = c.style === 'flame' ? 1.5 : c.style === 'crown' ? 0.9 : c.style === 'long' ? -0.5 : c.style === 'swept' ? 0.25 : 0.55, d = v3(at.x * 1.1 + r() * 0.2, at.y * 0.6 + up * (y > 0.3 ? 1 : 0.15), at.z * 1.1 + (c.style === 'swept' ? -1 : -0.25) + r() * 0.2);
-      put(d, at, 0.026 + 0.007 * wild, (0.062 + 0.045 * wild) * (1 + r() * 0.18) * (ring === 3 ? 0.9 : 1), -0.25, i % 3 === 1 && c.style !== 'grey' ? tip : base, wild);
+      put(d, at, 0.026 + 0.007 * wild, (c.style === 'grey' ? 0.034 : 0.062 + 0.045 * wild) * (1 + r() * 0.18) * (ring === 3 ? 0.9 : 1), -0.25, i % 3 === 1 && c.style !== 'grey' ? tip : base, wild);
     }
     if (c.style === 'long') for (let i = -3; i <= 3; i++) put(v3(i * 0.12, -1, -0.28), v3(Math.sin(i * 0.36) * 0.95, 0.05, -Math.cos(i * 0.36) * 0.95), 0.028, 0.2, 0.1, i % 2 ? tip : base, 2);
     // fringe falling over the forehead

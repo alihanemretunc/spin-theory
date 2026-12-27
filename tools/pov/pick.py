@@ -3,7 +3,7 @@ import base64, json, sys
 import numpy as np
 RAW, FIT, OUT = sys.argv[1:4]
 WANT = [('53HEdbN2GuE', 492, 'Fan Zhendong vs Lin Yun-Ju', 'WTT Champions Macao 2022, semi-final'), ('KPZErIKDnpI', 735, 'Truls Möregårdh vs Mattias Falck', 'WTT Champions Macao 2022'), ('c8ZZ2i2_xmo', 700, 'Kristian Karlsson vs Kanak Jha', 'WTT Champions Macao 2022'),
-        ('wLqZ4xf6bAw', 761, 'Ma Long vs Omar Assar', 'WTT Champions Frankfurt 2023'), ('wLqZ4xf6bAw', 7034, 'Dang Qiu vs Félix Lebrun', 'WTT Champions Frankfurt 2023'), ('Y6bB30mPxY8', 724, 'Mattias Falck vs Tomokazu Harimoto', 'WTT Champions Macao 2022'), ('SocQiMtlvbk', 1006, 'Lin Shidong vs Dang Qiu', 'WTT Champions Xinxiang 2023')]
+        ('wLqZ4xf6bAw', 1030, 'Ma Long vs Omar Assar', 'WTT Champions Frankfurt 2023'), ('wLqZ4xf6bAw', 6917, 'Dang Qiu vs Félix Lebrun', 'WTT Champions Frankfurt 2023'), ('un2RCvjQbbA', 705, 'Félix Lebrun vs Simon Gauzy', 'WTT Champions Frankfurt 2023'), ('Y6bB30mPxY8', 724, 'Mattias Falck vs Tomokazu Harimoto', 'WTT Champions Macao 2022'), ('SocQiMtlvbk', 1006, 'Lin Shidong vs Dang Qiu', 'WTT Champions Xinxiang 2023')]
 def smooth(a, s):
     r = max(1, int(3 * s)); k = np.exp(-0.5 * (np.arange(-r, r + 1) / s) ** 2); k /= k.sum(); p = np.concatenate([np.repeat(a[:1], r, 0), a, np.repeat(a[-1:], r, 0)]); return np.stack([np.convolve(p[:, i], k, 'valid') for i in range(a.shape[1])], 1)
 raw = {r['clip']: r for r in json.load(open(RAW))}; out = []

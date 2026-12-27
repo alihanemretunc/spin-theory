@@ -1,0 +1,4 @@
+// Which rallies fly cleanly in the game's own physics, net and edges included?  node tools/pov/check.mjs fits.json [video ids]
+import fs from 'fs'; import { V, predict, srv } from './lib.mjs';
+const ids = process.argv.slice(3); for (const f of JSON.parse(fs.readFileSync(process.argv[2])).filter(f => !ids.length || ids.includes(f.id))) { let w = 0; f.shots.forEach((s, i) => { const n = f.shots[i + 1]; if (!n) return; const q = predict({ p: V(s.p), v: V(s.v), w: V(s.w) }, s.T + 1.6, i ? 2 : 3).samples, e = q[Math.min(q.length - 1, Math.round(s.T * 240))].p; w = Math.max(w, Math.hypot(e.x - n.p[0], e.y - n.p[1], e.z - n.p[2]), n && !s.land ? 9 : 0); }); if (w < 0.13 && f.shots.length > 3) console.log(f.id, f.start, f.shots.length, 'shots, fit', f.worst, 'join', w.toFixed(3)); }
+await srv.close(); process.exit(0);

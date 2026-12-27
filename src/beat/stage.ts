@@ -16,7 +16,7 @@ export const THEMES: Record<string, Theme> = {
   'lebrun-gauzy': { top: '#04123d', mid: '#1552d6', low: '#48e1ff', sun: '#fff27a', a: '#ffe14a', b: '#3d7bff', floor: '#071640', shape: 'ring' },
   'malong-assar': { top: '#0b0207', mid: '#5c0a1d', low: '#ff3b2f', sun: '#ff5a3c', a: '#ff2e4d', b: '#ffb03d', floor: '#170409', shape: 'gate' },
   'lin-harimoto': { top: '#080a2e', mid: '#4a1fa8', low: '#7dffd8', sun: '#d8c6ff', a: '#8dffd6', b: '#a06bff', floor: '#0d0b30', shape: 'hex' },
-  'moregardh-falck': { top: '#02131f', mid: '#0b5a78', low: '#b9fff4', sun: '#ffffff', a: '#4dffe1', b: '#7fc9ff', floor: '#04202b', shape: 'shard' },
+  'moregardh-falck': { top: '#020d1c', mid: '#0a3f66', low: '#2fb8a8', sun: '#a8e6e0', a: '#38e0c6', b: '#5fa8ff', floor: '#041824', shape: 'shard' },
   'fan-lin': { top: '#12021f', mid: '#a3106e', low: '#ffd23f', sun: '#fff0a8', a: '#ffcf3d', b: '#ff3dbb', floor: '#1f0528', shape: 'ring' },
 };
 export const KEY_COLOR: Record<Key, string> = { left: '#ff3d8b', right: '#25d0ff', down: '#7dff6b', up: '#ffc53d', hop: '#c79bff' };
@@ -47,7 +47,7 @@ export class Stage {
   constructor(private renderer: THREE.WebGLRenderer, public th: Theme, private lite = false) {
     this.oldTone = renderer.toneMapping; this.oldExp = renderer.toneMappingExposure; this.oldRatio = renderer.getPixelRatio(); const S = this.scene; S.fog = new THREE.Fog(th.top, 16, 90);
     // ---- light for the cel shading: a key light, a coloured edge from behind
-    S.add(new THREE.HemisphereLight('#ffffff', th.mid, 1.5)); const key = new THREE.DirectionalLight('#ffffff', 2.1); key.position.set(2.5, 6, 4); const rim = new THREE.DirectionalLight(th.a, 1.3); rim.position.set(-4, 3, -6); S.add(key, rim);
+    S.add(new THREE.HemisphereLight('#ffffff', th.mid, 1.35)); const key = new THREE.DirectionalLight('#ffffff', 1.7); key.position.set(2.5, 6, 4); const rim = new THREE.DirectionalLight(th.a, 0.9); rim.position.set(-4, 3, -6); S.add(key, rim);
     this.sky = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: C(th.top) }, b: { value: C(th.mid) }, c: { value: C(th.low) }, s: { value: C(th.sun) }, uP: { value: 0 }, uT: { value: 0 }, uE: { value: 0 } },
       vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
       fragmentShader: `uniform vec3 a,b,c,s; uniform float uP,uT,uE; varying vec3 p; float h(vec2 q){ return fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453); }
@@ -62,7 +62,7 @@ export class Stage {
     const gm = new THREE.Mesh(new THREE.PlaneGeometry(240, 200), this.grid); gm.rotation.x = -Math.PI / 2; gm.position.y = -4.2; S.add(gm);
     // ---- the platform the players stand on: waves run out from every hit
     this.deck = new THREE.ShaderMaterial({ transparent: true, fog: false, uniforms: { uT: { value: 0 }, uP: { value: 0 }, uE: { value: 0 }, uW: { value: 9 }, uC: { value: new THREE.Vector2() }, a: { value: C(th.a) }, b: { value: C(th.b) }, f: { value: C(th.floor) } }, vertexShader: 'varying vec2 q; void main(){ q = vec2(position.x,-position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-      fragmentShader: gridGL + `uniform float uW; uniform vec2 uC; void main(){ vec2 e = abs(q)/vec2(3.7,5.7); float edge = max(e.x,e.y); if(edge>1.) discard; float l = max(line(q.x,.03),line(q.y,.03))*.35; float r = length(q-uC), w = exp(-pow((r-uW*7.)*2.2,2.))*exp(-uW*1.8); vec3 c = f*1.25 + mix(b,a,w)*(l*(.5+uE*.6)+w*1.3) + a*smoothstep(.965,.985,edge)*(1.3+uP*1.4); gl_FragColor = vec4(c, .93); }` });
+      fragmentShader: gridGL + `uniform float uW; uniform vec2 uC; void main(){ vec2 e = abs(q)/vec2(3.7,5.7); float edge = max(e.x,e.y); if(edge>1.) discard; float l = max(line(q.x,.03),line(q.y,.03))*.35; float r = length(q-uC), w = exp(-pow((r-uW*7.)*2.2,2.))*exp(-uW*1.8); vec3 c = f*1.25 + mix(b,a,w)*(l*(.5+uE*.6)+w*(.55+uE*.45)) + a*smoothstep(.965,.985,edge)*(1.3+uP*1.4); gl_FragColor = vec4(c, .93); }` });
     const dm = new THREE.Mesh(new THREE.PlaneGeometry(7.4, 11.4), this.deck); dm.rotation.x = -Math.PI / 2; S.add(dm);
     // ---- table
     const top = new THREE.Mesh(new THREE.BoxGeometry(TABLE.W, 0.03, TABLE.L), new THREE.MeshBasicMaterial({ color: C(th.floor, 1.6).lerp(C(th.b), 0.22), fog: false })); top.position.y = TABLE.H - 0.015; S.add(top); this.edge = neon(th.a, 1.9);
@@ -85,14 +85,14 @@ export class Stage {
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SPARKS * 3).fill(-99), 3)); sg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3)); this.sparks = new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.075, map: dot, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); this.sparks.frustumCulled = false; for (let i = 0; i < SPARKS; i++) this.sp.push({ v: v3(), t: 9 }); S.add(this.sparks);
     // ---- picture
     renderer.toneMapping = THREE.NoToneMapping; renderer.toneMappingExposure = 1; renderer.setPixelRatio(Math.min(window.devicePixelRatio, lite ? 1 : 1.25)); const w = window.innerWidth, hh = window.innerHeight;
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, hh / 2), 0.62, 0.55, 0.95); this.final = new ShaderPass(FINAL); this.composer = new EffectComposer(renderer); this.composer.addPass(new RenderPass(S, this.camera)); if (!lite) this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass()); this.composer.addPass(this.final); this.resize(w, hh);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(w / 2, hh / 2), 0.62, 0.55, 1.12); this.final = new ShaderPass(FINAL); this.composer = new EffectComposer(renderer); this.composer.addPass(new RenderPass(S, this.camera)); if (!lite) this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass()); this.composer.addPass(this.final); this.resize(w, hh);
   }
   private softDot() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); this.tex.push(t); return t; }
   private icon(k: Key): THREE.Texture { if (this.icons[k]) return this.icons[k]!; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d')!; x.translate(64, 64); x.rotate({ up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2, hop: 0 }[k]); x.fillStyle = '#fff'; x.strokeStyle = 'rgba(10,5,25,.9)'; x.lineWidth = 9; x.lineJoin = 'round'; x.beginPath(); x.moveTo(0, -44); x.lineTo(40, 2); x.lineTo(16, 2); x.lineTo(16, 42); x.lineTo(-16, 42); x.lineTo(-16, 2); x.lineTo(-40, 2); x.closePath(); x.stroke(); x.fill(); const t = new THREE.CanvasTexture(c); this.tex.push(t); return (this.icons[k] = t); }
 
   // ---------------------------------------------------------------- what the game tells the world
   hit(p: THREE.Vector3, color: string, power: number, mine: boolean) {
-    this.wave = { t: 0, x: p.x, z: p.z }; this.ringAt(p, color, 0.5 + power * 0.9, 0.42, false); if (mine) { this.ringAt(p, '#ffffff', 0.35 + power * 0.5, 0.25, false); this.flash = Math.max(this.flash, 0.05 + power * 0.08); this.ab = 0.02 + power * 0.035; this.punch = Math.max(this.punch, power); }
+    this.wave = { t: 0, x: p.x, z: p.z }; this.ringAt(p, color, 0.5 + power * 0.9, 0.42, false); if (mine) { this.ringAt(p, '#ffffff', 0.35 + power * 0.5, 0.25, false); this.flash = Math.max(this.flash, 0.05 + power * 0.08); this.ab = 0.01 + power * 0.022; this.punch = Math.max(this.punch, power); }
     const c = C(color, 1.8), n = Math.round((mine ? 16 : 7) + power * 22), P = this.sparks.geometry.getAttribute('position') as THREE.BufferAttribute, K = this.sparks.geometry.getAttribute('color') as THREE.BufferAttribute; for (let i = 0; i < n; i++) { const j = this.spN = (this.spN + 1) % SPARKS, s = this.sp[j]; P.setXYZ(j, p.x, p.y, p.z); K.setXYZ(j, c.r, c.g, c.b); s.v.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize().multiplyScalar(1.5 + Math.random() * 4 * (0.5 + power)); s.t = 0; }
   }
   bounce(x: number, z: number, color: string) { this.ringAt(v3(x, TABLE.H + 0.006, z), color, 0.34, 0.38, true); }

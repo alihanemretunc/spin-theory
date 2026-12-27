@@ -51,7 +51,8 @@ Press **G** after a point you won to celebrate it (gamepad: Y).
 
 ## What's inside
 
-- **Pro Rally (prototype).** Real professional points in first person: watch a rally through a player's eyes, then play it yourself. Play like the pro and the real rally goes on; choose something else and the opponent answers live.
+- **Rally Beat.** An arcade rhythm game on a flying neon table: six levels, each one endless rally built from real shots of a WTT Champions match (Fan Zhendong – Lin Yun-Ju, Ma Long – Assar, Möregårdh – Falck and more). Hit the right key on the beat and the rally lives; your hits play the melody. Four difficulty levels, a small story, original anime characters moved by measured pro strokes.
+- **First-person rallies (prototype, inside Rally Beat).** Real points through a player's eyes.
 - **Career.** Create a player and climb the world ranking across Club, Regional, Contender, Star, Champions and Masters events, up to the World Circuit Finals.
   - Your rival, Kai Varga, plays you with a Thompson-sampling bandit. It keeps Beta posteriors for which placements and serves beat *you*, and it keeps them between matches.
   - The **Rival Dossier** shows what Kai has learned about you so far.
@@ -100,7 +101,7 @@ The tests cover:
 
 ## Rally data
 
-Pro Rally uses adapted data from [TT4D](https://nimsi123.github.io/tt4d/) (ACM Multimedia 2026), for non-commercial use only; see [src/pov/data/README.md](src/pov/data/README.md).
+Rally Beat and the first-person rallies use adapted data from [TT4D](https://nimsi123.github.io/tt4d/) (ACM Multimedia 2026), for non-commercial use only; see [src/pov/data/README.md](src/pov/data/README.md).
 
 ## Sound credits
 

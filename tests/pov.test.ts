@@ -39,7 +39,7 @@ const real = await loadRallies(), all = [...[11, 23, 37].map(s => made(s)), ...r
 
 describe('pro rally', () => {
   it('replays every rally: legal shots, no jumps, the blade on the ball', () => {
-    expect(real.length === 0 || real.length === 7).toBe(true);
+    expect(real.length === 0 || real.length === 8).toBe(true);
     for (const raw of all) for (const seat of [1, 0] as const) {
       const r = new Rally(raw, seat), at = `${raw.id} seat ${seat}`;
       r.shots.forEach((s, i) => {
