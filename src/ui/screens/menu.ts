@@ -46,23 +46,28 @@ export function showMainMenu() {
   app.startDemo();
   const c = save.career;
   const items = h('div', { class: 'menu-list' },
-    btn('Rally Beat', () => void showBeat(), { sub: 'New: keep a real pro rally alive, to the beat', cls: 'big highlight' }),
+    btn('Rally Beat', () => void showBeat(), { sub: 'Play the greatest real rallies, shot for shot', cls: 'big start' }),
+    btn('Classic modes', () => showClassic(), { sub: c ? `Career of ${c.player.name}, matches, training, spin lab` : 'Career, matches, training, spin lab', cls: 'big' }),
+    btn('Settings', () => showSettings(() => showMainMenu()), { cls: 'big' }),
+    isElectron() ? btn('Quit', () => { const d = (window as any).desktop; if (d) d.quit(); else window.close(); }, { cls: 'big' }) : null,
+  );
+  screens.show({ el: h('div', { class: 'screen main-menu' }, h('div', { class: 'menu-side' }, h('div', { class: 'logo small' }, h('div', { class: 'logo-main' }, 'SPIN', h('span', null, 'THEORY'))), items, h('div', { class: 'menu-foot' }, 'Arrow keys or mouse · Enter to choose'))) });
+}
+
+/** everything that was here before Rally Beat */
+export function showClassic() {
+  app.startDemo();
+  const c = save.career;
+  const items = h('div', { class: 'menu-list' },
     btn('Learn to Play', () => startTutorial(), { sub: save.tutorialDone ? 'Replay the two-minute lesson' : 'New here? Two minutes with the ball-machine coach', cls: save.tutorialDone ? 'big' : 'big hl' }),
     btn(c ? 'Continue Career' : 'Career', () => showCareer(), { sub: c ? `${c.player.name} · Season ${c.season}, week ${c.week % 52 + 1}` : 'From club player to world No. 1 — and a rival who studies you', cls: 'big' }),
     btn('Quick Match', () => showQuickMatch(), { sub: 'Pick an opponent, format and difficulty', cls: 'big' }),
     btn('Training Center', () => showTraining(), { sub: 'Drills with scores, charts and a ball-machine coach', cls: 'big' }),
     btn('Spin Lab', () => showSpinLab(), { sub: 'Interactive physics: Magnus, drag, bounce, rubbers', cls: 'big' }),
     btn('Academy', () => showAcademy(), { sub: 'Technique, rules, tactics, history & champions data', cls: 'big' }),
-    btn('Settings', () => showSettings(() => showMainMenu()), { cls: 'big' }),
-    isElectron() ? btn('Quit', () => { const d = (window as any).desktop; if (d) d.quit(); else window.close(); }, { cls: 'big dim' }) : null,
+    btn('Back', () => showMainMenu(), { cls: 'big', hotkey: 'Esc' }),
   );
-  const el = h('div', { class: 'screen main-menu' },
-    h('div', { class: 'menu-side' },
-      h('div', { class: 'logo small' }, h('div', { class: 'logo-main' }, 'SPIN', h('span', null, 'THEORY'))),
-      items,
-      h('div', { class: 'menu-foot' }, 'Arrows / mouse to navigate · Enter to select · Esc back')),
-  );
-  screens.show({ el });
+  screens.show({ el: h('div', { class: 'screen main-menu' }, h('div', { class: 'menu-side' }, h('h1', null, 'Classic modes'), items)), onBack: () => showMainMenu() });
 }
 
 // ------------------------------------------------------------------ quick match

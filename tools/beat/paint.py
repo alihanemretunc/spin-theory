@@ -50,5 +50,5 @@ if __name__ == '__main__':
     # glow of lamps and windows
     glow = blur(hot, 14) * 0.05 + blur(hot, 60) * 0.045; glow = glow / (1 + glow); im = 1 - (1 - np.clip(im, 0, 1)) * (1 - glow * np.array([1.0, 0.93 - 0.04 * warm, 0.78 - 0.1 * warm], np.float32))
     # paper: long soft strokes
-    rng = np.random.default_rng(3); n = nd.gaussian_filter(rng.normal(size=L.shape[:2]).astype(np.float32), (1.2, 9), mode='wrap'); im = im * (1 + 0.035 * (n / n.std())[..., None])
+    rng = np.random.default_rng(3); n = nd.gaussian_filter(rng.normal(size=L.shape[:2]).astype(np.float32), (1.2, 9), mode='wrap'); im = im * (1 + 0.014 * (n / n.std())[..., None])
     write_png(out, (np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8)); print(out, im.shape, round(float(lum(im).mean()), 2))

@@ -22,10 +22,10 @@ export function section(beat: number, total: number): { kick: boolean; clap: boo
 }
 
 export class Music {
-  private out: GainNode; private low: BiquadFilterNode; private duck: GainNode; private fx: GainNode; private noise: AudioBuffer; private step = -1e9; private last = -1; private playing = false; private spb = 0.5; private total = 100; private alive: AudioScheduledSourceNode[] = [];
+  private out: GainNode; private low2: GainNode; private low: BiquadFilterNode; private duck: GainNode; private fx: GainNode; private noise: AudioBuffer; private step = -1e9; private last = -1; private playing = false; private spb = 0.5; private total = 100; private alive: AudioScheduledSourceNode[] = [];
   constructor(public ctx: BaseAudioContext, dest: AudioNode, public song: Song, volume: number) {
     this.out = ctx.createGain(); this.out.gain.value = volume; this.low = ctx.createBiquadFilter(); this.low.type = 'lowpass'; this.low.frequency.value = 19000; this.low.Q.value = 0.6;
-    const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 4; c.attack.value = 0.004; c.release.value = 0.14; this.low.connect(c); c.connect(this.out); this.out.connect(dest);
+    const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 4; c.attack.value = 0.004; c.release.value = 0.14; this.low2 = ctx.createGain(); this.low.connect(c); c.connect(this.low2); this.low2.connect(this.out); this.out.connect(dest);
     this.duck = ctx.createGain(); this.duck.connect(this.low); this.fx = ctx.createGain(); this.fx.gain.value = 0.32; // echo on the half beat gives space
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = this.noise.getChannelData(0); let s = 1234567; for (let i = 0; i < d.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d[i] = s / 0x3fffffff - 1; }
   }
@@ -79,6 +79,8 @@ export class Music {
     else { const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(4600, t); f.frequency.exponentialRampToValueAtTime(700, t + d * 0.6); f.connect(bus); this.osc('square', hz(n), t, d * 0.7, g * 0.42, f, 0.002); this.osc('sawtooth', hz(n), t, d * 0.7, g * 0.42, f, 0.002, 7); }
     if (grade > 0.9) this.osc('sine', hz(n + 12), t + 0.01, d * 0.5, g * 0.25, this.fx, 0.003); // a perfect hit shines
   }
+  /** the song makes room for the sound of the rubber */
+  duckHit(k: number) { const t = this.ctx.currentTime, g = this.low2.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1 - k, t, 0.004); g.setTargetAtTime(1, t + 0.07, 0.07); }
   hop(t = this.ctx.currentTime) { this.hiss(t, 0.05, 0.16, 5200, 'bandpass'); this.osc('sine', 330, t, 0.06, 0.1, this.low, 0.002); }
   /** the rally breaks: the song sinks under water, the melody is gone */
   sink() { const t = this.ctx.currentTime; this.low.frequency.cancelScheduledValues(t); this.low.frequency.setValueAtTime(this.low.frequency.value, t); this.low.frequency.exponentialRampToValueAtTime(260, t + 0.16); this.osc('sawtooth', 110, t, 0.35, 0.12, this.out, 0.003).frequency.exponentialRampToValueAtTime(42, t + 0.4); }

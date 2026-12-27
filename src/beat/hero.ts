@@ -75,7 +75,7 @@ export class HeroView {
     const em = keep(new THREE.MeshBasicMaterial({ map: this.eyes, toneMapped: false })); em.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight *= mix(vec3(.62,.60,.80), vec3(1.), smoothstep(.70,.60,vMapUv.y));\n#include <opaque_fragment>'); }; em.customProgramCacheKey = () => 'eye'; add(eg, em, false);
     const lp = vec(me.line), lg = rigid(lp, u16(M.line.index)), lk = u8(M.line.kind), LC = new Float32Array(lp.length), cols = [col('#1c0f1e'), col(lineOf(c.skin, 0.62)), col(c.brow ?? c.hair).multiplyScalar(0.62), col('#5d1a26')]; for (let i = 0; i < lk.length; i++) cols[lk[i]].toArray(LC, i * 3); lg.setAttribute('color', new THREE.BufferAttribute(LC, 3)); mor(lg, 1); const lm = keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })); const dm = add(lg, lm, false); this.morphs.push(dm);
     for (const m of this.morphs) m.updateMorphTargets();
-    this.hairdo(me, k, keep, shadow); this.extras(me, k, keep); H.hideHead(false);
+    this.hairdo(me, k, keep, shadow); this.extras(me, k, keep); H.headSize(c.head ?? 1); this.hair.scale.multiplyScalar(c.head ?? 1);
   }
   private hairdo(me: any, k: number, keep: <T extends { dispose(): void }>(o: T) => T, shadow: boolean) {
     const c = this.cast, h = M.hair[me.hair.name], g = keep(new THREE.BufferGeometry()), p = vec(me.hair.pos), T = u8(h.t), L = u8(h.lock); this.hair = new THREE.Group(); this.hair.scale.setScalar(k); this.body.model.group.parent!.add(this.hair);

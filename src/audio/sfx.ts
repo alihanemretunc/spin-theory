@@ -120,6 +120,12 @@ export class Sfx {
     this.play('soft', loud * Math.sqrt(1 - hard) * 0.85, at, { rate: rate * 1.02, bright, click });
     this.play('hard', loud * Math.sqrt(hard), at, { rate: rate * (1.14 + 0.1 * p), bright, click }); // pro blades speak higher than the recorded one
   }
+  /** What the hand hears: the sponge gives way (a short low thump) and the topsheet grips the ball (a brush of noise). */
+  rubber(power: number, spin: number, at: At = { x: 0, z: 2 }) {
+    this.ensure(); const ctx = this.ctx!; if (!this.noiseBuf) return; const t = ctx.currentTime, pan = ctx.createStereoPanner(); pan.pan.value = Math.max(-0.5, Math.min(0.5, at.x * 0.3)); pan.connect(this.court);
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(235 + 40 * power, t); o.frequency.exponentialRampToValueAtTime(88, t + 0.05); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.16 + 0.42 * power, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.075 + 0.04 * power); o.connect(g); g.connect(pan); o.start(t); o.stop(t + 0.16);
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), e = ctx.createGain(), d = 0.018 + 0.034 * spin; s.buffer = this.noiseBuf; f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(1700, t); f.frequency.exponentialRampToValueAtTime(5200, t + d); e.gain.setValueAtTime(0.0001, t); e.gain.linearRampToValueAtTime(0.05 + 0.13 * spin * (0.4 + power), t + 0.004); e.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.012); s.connect(f); f.connect(e); e.connect(pan); s.start(t, Math.random()); s.stop(t + d + 0.05); s.onended = () => setTimeout(() => pan.disconnect(), 250);
+  }
   /** Ball on table: the knock of the table top and the click of the ball. */
   bounce(speed: number, at: At = { x: 0, z: 0 }, level = 1) {
     this.ensure();

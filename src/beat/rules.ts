@@ -42,6 +42,8 @@ export class Run {
   opening(phrase: number): number { const h = this.L.raw.phrases[phrase].hit; return this.L.hits[h].who === 1 ? h : Math.max(0, h - 1); }
   /** practice on from the rally where the hearts ran out */
   refill() { this.hearts = this.mode.hearts; this.tries++; this.assisted = true; this.state = 'play'; this.jump(this.phrase); this.emit({ type: 'rewind', to: this.t }); }
+  /** after a break in play: this rally from its serve, nothing lost */
+  again() { this.tries++; this.jump(this.phrase); this.emit({ type: 'rewind', to: this.t }); }
   assisted = false;
   private jump(phrase: number) {
     this.first = this.opening(phrase); const from = this.L.hits[this.first].t; this.serveT = from; this.t = from - COUNT * this.L.spb; this.phrase = phrase;

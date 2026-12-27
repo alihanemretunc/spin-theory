@@ -127,5 +127,17 @@
    "macrodetails_asian-male-young": 0.3,
    "head_head-oval": 0.4
   }
+ },
+ "kid": {
+  "hair": "05",
+  "ey": 1.95,
+  "ex": 1.35,
+  "jaw": 0.12,
+  "brow": 0.07,
+  "shape": {
+   "head_head-round": 0.5,
+   "head_head-age-decr": 1.0,
+   "neck_neck-scale-horiz-decr": 0.8
+  }
  }
 }

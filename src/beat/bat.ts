@@ -30,6 +30,7 @@ export class Bat {
   hit(p: THREE.Vector3, power: number) { this.group.updateMatrixWorld(); const q = this.group.worldToLocal(this.at.copy(p)); this.side = q.z >= 0 ? 1 : -1; q.x = Math.max(-0.05, Math.min(0.05, q.x)); q.y = Math.max(-0.05, Math.min(0.05, q.y)); this.dent = 0.0035 + 0.0055 * power; this.ring = 0; this.power = power; }
   /** how deep the rubber is pressed right now (metres) */
   press(d: number) { this.dent = d; }
+  ripple(r: number, k: number) { for (const s of this.sheets) if (s.side === this.side) { s.u.uDent.value.z = 0; s.u.uRing.value.set(r, k * Math.exp(-r * 26), 0); } }
   update(dt: number) { this.ring += dt; this.dent *= Math.exp(-dt * 26); for (const s of this.sheets) { const on = s.side === this.side; s.u.uDent.value.set(this.at.x, this.at.y, on ? this.dent : 0); s.u.uRing.value.set(this.ring * 0.42, on ? this.power * Math.exp(-this.ring * 12) : 0, 0); } }
   dispose() { this.trash.forEach(t => t.dispose()); }
 }

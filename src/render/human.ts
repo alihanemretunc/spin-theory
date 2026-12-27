@@ -929,6 +929,7 @@ export class HumanModel {
   headAt(pos: THREE.Vector3, rot: THREE.Quaternion) { pos.copy(this.solver.P[HEAD]); rot.copy(this.solver.Q[HEAD]); }
 
   /** First-person view: the own head is not drawn (it would sit in front of the eyes). */
+  headSize(k: number) { this.solver.S[HEAD] = k; }
   hideHead(on: boolean) { this.solver.S[HEAD] = on ? 1e-4 : 1; }
 
   /** Orient every bone so the mesh matches the given joints (no allocation). */
