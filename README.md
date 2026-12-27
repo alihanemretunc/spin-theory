@@ -51,7 +51,7 @@ Press **G** after a point you won to celebrate it (gamepad: Y).
 
 ## What's inside
 
-- **Rally Beat.** An arcade rhythm game on a flying neon table: six levels, each one endless rally built from real shots of a WTT Champions match (Fan Zhendong – Lin Yun-Ju, Ma Long – Assar, Möregårdh – Falck and more). Hit the right key on the beat and the rally lives; your hits play the melody. Four difficulty levels, a small story, original anime characters moved by measured pro strokes.
+- **Rally Beat.** Play the greatest real rallies shot for shot: six levels built from real WTT Champions matches (Fan Zhendong – Lin Yun-Ju, Ma Long – Assar, Möregårdh – Falck and more), in painted halls, on a roof and in a car park at dusk. Hit the right key at the right moment and the rally lives. Four difficulty levels, original anime characters moved by measured pro strokes, and a story about four friends, an old hall and the café next door.
 - **First-person rallies (prototype, inside Rally Beat).** Real points through a player's eyes.
 - **Career.** Create a player and climb the world ranking across Club, Regional, Contender, Star, Champions and Masters events, up to the World Circuit Finals.
   - Your rival, Kai Varga, plays you with a Thompson-sampling bandit. It keeps Beta posteriors for which placements and serves beat *you*, and it keeps them between matches.
@@ -102,6 +102,10 @@ The tests cover:
 ## Rally data
 
 Rally Beat and the first-person rallies use adapted data from [TT4D](https://nimsi123.github.io/tt4d/) (ACM Multimedia 2026), for non-commercial use only; see [src/pov/data/README.md](src/pov/data/README.md).
+
+## Picture credits
+
+The Rally Beat characters are built from [MakeHuman](https://github.com/makehumancommunity/makehuman) (body, face shapes) and its hair assets by culturalibre, all Creative Commons 0. The places are repainted panoramas from [Poly Haven](https://polyhaven.com/hdris), Creative Commons 0: School Hall, Wrestling Gym, Squash Court, Comfy Café, Newman Locker Room, Rooftop Night, Yoga Room, Homecoming Center Rooftop. All characters are inventions, not portraits of the real players.
 
 ## Sound credits
 

@@ -20,7 +20,7 @@ export interface HumanLooks {
   height: number;           // metres, 1.65..1.92
   build?: number;           // 0 slim .. 1 stocky, default 0.5
   seed?: number;            // small deterministic facial variation
-  toon?: boolean;           // flat anime shading with ink outlines (the head is then drawn by src/beat/anime.ts)
+  toon?: boolean;           // only clothes and shoes, in anime shading (head, arms and legs: src/beat/hero.ts)
 }
 /** Neutral segment lengths in metres, derived from height (the animation's IK uses these). */
 export interface HumanDims {
