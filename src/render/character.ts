@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Athlete, MatchEngine } from '../engine/match';
 import { AthleteProfile } from '../engine/types';
 import { hash } from '../engine/profiles';
-import { HumanModel } from './human';
+import { HumanModel, HumanPose } from './human';
 import { BLADE_FROM_GRIP, Motion } from './motion';
 
 const BUILD: Record<string, number> = { looper: 0.6, allround: 0.5, hitter: 0.55, penhold: 0.4, chopper: 0.45, blocker: 0.5 };
@@ -63,8 +63,12 @@ export class CharacterView {
   update(a: Athlete, m: MatchEngine, time: number) {
     this.motion.update(a, m, time);
     this.expression(a, m, time);
-    const P = this.motion.pose, r = this.motion.racket;
-    const side = a.profile.hand === 1 ? 'R' : 'L';
+    this.place(this.motion.pose, this.motion.racket.center);
+  }
+
+  /** Show a pose with the held blade's centre exactly at `center`. */
+  place(P: HumanPose, center: THREE.Vector3) {
+    const side = this.profile.hand === 1 ? 'R' : 'L';
     const wr = side === 'R' ? P.wristR : P.wristL;
     // The motion already gives valid hand and racket directions. The model's shoulder glides a little with
     // the arm, so shift the wrist until the held blade is exactly where the motion put it (on the ball at contact).
@@ -72,7 +76,7 @@ export class CharacterView {
       this.model.setPose(P);
       this.model.getGripTransform(side, this.gp, this.gq);
       this.gy.set(0, 1, 0).applyQuaternion(this.gq);
-      this.err.copy(this.gp).addScaledVector(this.gy, BLADE_FROM_GRIP).sub(r.center);
+      this.err.copy(this.gp).addScaledVector(this.gy, BLADE_FROM_GRIP).sub(center);
       wr.sub(this.err);
     }
     this.model.setPose(P);

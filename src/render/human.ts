@@ -906,6 +906,9 @@ export class HumanModel {
   // -------------------------------------------------------------------------------------------
   // posing
 
+  /** First-person view: the own head is not drawn (it would sit in front of the eyes). */
+  hideHead(on: boolean) { this.solver.S[HEAD] = on ? 1e-4 : 1; }
+
   /** Orient every bone so the mesh matches the given joints (no allocation). */
   setPose(p: HumanPose): void {
     const S = this.solver;

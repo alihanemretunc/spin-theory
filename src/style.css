@@ -468,3 +468,17 @@ table.confusion th { color: var(--dim); font-weight: 600; font-size: 12px; }
 .cue.home { color: #cbd5e1; font-size: 20px; }
 .drill-group { margin: 14px 0 8px; }
 .cheering .center-msg { opacity: 0; transition: opacity 0.15s; }
+
+/* ---- Pro Rally (first person) */
+.pov-hud { position: absolute; inset: 0; pointer-events: none; font-family: inherit; }
+.pov-top { position: absolute; left: 24px; top: 20px; font-size: 15px; letter-spacing: 0.08em; color: #cbd5e1; background: rgba(5, 10, 20, 0.55); padding: 6px 14px; border-radius: 6px; } .pov-top b { color: #fbbf24; }
+.pov-chips { position: absolute; left: 24px; top: 62px; display: flex; gap: 6px; } .pov-chips i { font-style: normal; width: 26px; height: 26px; line-height: 26px; text-align: center; border-radius: 50%; background: rgba(5, 10, 20, 0.6); color: #22d3ee; font-weight: 700; } .pov-chips i.good { color: #4ade80; } .pov-chips i.bad { color: #f43f5e; }
+.pov-spin { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); padding: 6px 18px; border-radius: 999px; background: rgba(5, 10, 20, 0.6); color: #e2e8f0; font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0; } .pov-spin.show { opacity: 1; } .pov-spin.top { color: #fb923c; } .pov-spin.back { color: #60a5fa; }
+.pov-msg { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); text-align: center; font-size: 34px; font-weight: 700; color: #f8fafc; text-shadow: 0 2px 12px #000; opacity: 0; transition: opacity 0.18s; } .pov-msg.show { opacity: 1; } .pov-msg small { display: block; font-size: 17px; font-weight: 500; color: #cbd5e1; margin-top: 4px; } .pov-msg.good { color: #4ade80; } .pov-msg.bad { color: #fb7185; } .pov-msg.gold { color: #fbbf24; }
+.pov-cue { position: absolute; width: 0; height: 0; opacity: 0; } .pov-cue.show { opacity: 1; } .pov-cue > div { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; border-radius: 50%; box-sizing: border-box; } .pov-inner { border: 3px solid rgba(255, 255, 255, 0.85); } .pov-outer { border: 2px solid #22d3ee; } .pov-cue.now .pov-inner { border-color: #4ade80; background: rgba(74, 222, 128, 0.25); }
+.pov-help { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); color: #94a3b8; font-size: 14px; white-space: nowrap; background: rgba(5, 10, 20, 0.5); padding: 5px 14px; border-radius: 6px; }
+.pov-panel { width: min(1000px, 92vw); max-height: 88vh; overflow: auto; } .pov-tag { font-size: 12px; letter-spacing: 0.12em; color: #05070d; background: #fbbf24; border-radius: 4px; padding: 3px 8px; margin-left: 12px; vertical-align: middle; }
+.pov-speed { display: flex; align-items: center; gap: 14px; margin: 12px 0; flex-wrap: wrap; } .pov-list { display: grid; gap: 10px; }
+.pov-card { display: grid; grid-template-columns: 44px 1fr 210px 210px; align-items: center; gap: 12px; padding: 10px 14px; background: rgba(148, 163, 184, 0.08); border-radius: 8px; } .pov-num { font-size: 26px; font-weight: 700; color: #fbbf24; } .pov-info { display: grid; gap: 2px; } .pov-info span { color: #94a3b8; font-size: 14px; } .pov-info a { color: #22d3ee; font-size: 13px; }
+.pov-stats { display: grid; gap: 6px; margin: 10px 0 16px; } .pov-line { display: flex; justify-content: space-between; gap: 20px; } .pov-line span { color: #94a3b8; }
+.pov-help { transition: opacity 0.6s; } .pov-help.dim { opacity: 0; }

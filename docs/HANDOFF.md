@@ -37,6 +37,13 @@ State: 25 December 2026. Live at https://alihanemretunc.github.io/spin-theory/ .
 - A rally may take minutes: never add time limits. Opponents tire instead (`steady` grows after the fifth shot; `gentle` makes beginner mistakes).
 - Scratch vectors in motion.ts are shared: check for aliasing first when a pose looks impossible.
 
+## Pro Rally (prototype, branch `pro-pov`, first person)
+Real pro points through a player's eyes: watch, then play. While you hit about where the pro hit (same kind of shot, within 45 cm) the real rally goes on; otherwise the opponent answers live through the normal engine. The body moves by itself here (a wish of this mode only); when, what and where are the player's.
+- Data: TT4D (arXiv 2605.01234, github.com/Nimsi123/tt4d), 7 singles rallies of its 5 MB sample. Code licence CC BY-NC-SA 4.0, dataset licence not stated: `src/pov/data/` is git-ignored and must not be published before the authors agree. Without data the menu entry disappears.
+- `tools/pov/extract.py` (reads the pickles without running code in them) -> `raw.json` -> `tools/pov/build.mjs` (fits every shot with our own ball physics, so flights join up and stay legal). Fit error: mostly 3-15 cm, two shots of rally `-jO3dLPOR28` 20-30 cm.
+- `src/pov/rally.ts` data and seats, `body.ts` joints -> pose (racket face from the change of speed and spin; bodies are shifted up to 55 cm because the tracker misplaces them), `game.ts` rules (headless), `session.ts` 3D and camera, `ui/screens/pov.ts` menus. Tests: `tests/pov.test.ts`; films: `tests/browser/pov.js`, `povplay.js`.
+- Limits: serves start at the contact (the data has no toss), serve spin is weakly measured, racket angles are derived, not measured.
+
 ## Known limits and ideas
 - Faces and fingers are simple close up; applause and the swing whoosh are still synthesised; penholders are animated with a shakehand grip.
 - The expedite rule (Law 2.15) is not implemented. No touch controls for phones.

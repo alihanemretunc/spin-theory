@@ -19,6 +19,8 @@ import { showCareer } from './career';
 import { showTraining } from './training';
 import { showSpinLab } from './spinlab';
 import { showAcademy } from './academy';
+import { showProRally } from './pov';
+import { hasRallies } from '../../pov/rally';
 import { startTutorial } from './tutorial';
 import { showPreMatch, equipmentTable, rubberAdvice } from './prematch';
 import { headToHead, recordQuickMatch } from '../../game/h2h';
@@ -48,6 +50,7 @@ export function showMainMenu() {
     btn('Learn to Play', () => startTutorial(), { sub: save.tutorialDone ? 'Replay the two-minute lesson' : 'New here? Two minutes with the ball-machine coach', cls: save.tutorialDone ? 'big' : 'big hl' }),
     btn(c ? 'Continue Career' : 'Career', () => showCareer(), { sub: c ? `${c.player.name} · Season ${c.season}, week ${c.week % 52 + 1}` : 'From club player to world No. 1 — and a rival who studies you', cls: 'big' }),
     btn('Quick Match', () => showQuickMatch(), { sub: 'Pick an opponent, format and difficulty', cls: 'big' }),
+    hasRallies() ? btn('Pro Rally', () => void showProRally(), { sub: 'Prototype: real pro points through the player\'s eyes', cls: 'big' }) : null,
     btn('Training Center', () => showTraining(), { sub: 'Drills with scores, charts and a ball-machine coach', cls: 'big' }),
     btn('Spin Lab', () => showSpinLab(), { sub: 'Interactive physics: Magnus, drag, bounce, rubbers', cls: 'big' }),
     btn('Academy', () => showAcademy(), { sub: 'Technique, rules, tactics, history & champions data', cls: 'big' }),
