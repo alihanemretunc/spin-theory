@@ -37,7 +37,7 @@ export class BeatPlay {
   run!: Run; paused = false; readonly stage: Stage; private me: AnimeView; private op: AnimeView; private dm: Dancer; private dop: Dancer; private music!: Music; private clock: Clock;
   private origin = 0; private idx = -1; private bounced = -1; private X = [createHumanPose(), createHumanPose()] as [HumanPose, HumanPose]; private b = v3();
   /** the picture may run a blink ahead of or behind the song, so that ball and rubber meet when YOU press */
-  private warp = 0; private early = -1; private touched = -1; private stick = v3(); private closeT = 0; private impT = 0;
+  private warp = 0; private early = -1; private touched = -1; private holdT = 0; private closeT = 0; private impT = 0;
   private rig = 0; private rigT = 9; private from = { p: v3(), l: v3(), f: 60 }; private energy = 0; private endT = -1; private ended = false; private mood: Mood = 'calm'; private moodT = 0; private breakAt = 0; private warm = 0; private warmN = 0; private smoothN = 0;
   private el!: HTMLElement; private combo!: HTMLElement; private grade!: HTMLElement; private score!: HTMLElement; private hearts!: HTMLElement; private bar!: HTMLElement; private pads!: HTMLElement; private big!: HTMLElement; private note!: HTMLElement; private off: (() => void)[] = []; private stop: () => void; private gradeT = 0; private touch = false; private mems: Memory[] = []; private fans: { v: AnimeView; p: Poser; x: number; z: number; k: number }[] = []; private padWas: boolean[] = []; private joy = 0;
   constructor(private root: HTMLElement, public L: Level, public mode: Mode, public foe: Cast, private opt: PlayOptions, private hooks: PlayHooks) {
@@ -63,7 +63,7 @@ export class BeatPlay {
   /** practice on from the rally where the hearts ran out */
   goOn() { this.ended = false; this.endT = -1; this.music = new Music(sfx.ctx!, sfx.master, SONGS[this.L.raw.id], this.opt.music); this.run.refill(); this.drawHearts(); this.paused = false; }
   /** everybody to his place for the next serve */
-  private reset() { const R = this.run; this.idx = this.bounced = R.first - 1; this.warp = 0; this.early = this.touched = -1; this.counted = 99; this.dm.hold = this.dop.hold = R.serveT; }
+  private reset() { const R = this.run; this.idx = this.bounced = R.first - 1; this.warp = 0; this.early = this.touched = -1; this.holdT = 0; this.counted = 99; this.dm.hold = this.dop.hold = R.serveT; }
   private get lag() { return this.clock.latency + this.opt.offset; }
   /** song time that is being heard at clock time c */
   private song(c: number) { return (c - this.lag - this.origin) * this.mode.speed; }
@@ -113,17 +113,18 @@ export class BeatPlay {
     if (!broken) while (this.idx < L.at(t)) { this.idx++; const q = H[this.idx]; if (q.who === 1 && this.idx >= R.first) { const dir = v3(q.v.x, q.v.y, q.v.z); this.stage.hit(v3(q.p.x, q.p.y, q.p.z), this.colorAfter(q.i), q.touch ? 0.05 : 0.2, false, dir); this.op.bat.hit(_a.set(q.p.x, q.p.y, q.p.z), this.power(q.i)); this.stage.setSpin(q.w); sfx.hit(clamp(q.speed / 20, 0.12, 0.7), Math.abs(q.top) > 150, q.p, 'inverted', 1, 0.45); } }
     // ---- the picture bends to your key: early keys pull ball and racket together, late ones hold them back
     const now = L.at(t), cur = now >= 0 ? H[now] : null, open = !!cur && cur.who === 0 && !broken && this.noteOf(cur.i)?.state === 0;
-    if (open) this.warp = Math.max(cur!.t - t, -this.mode.window * 1.1); else if (this.early > now && !broken) this.warp += Math.min(Math.max(0, H[this.early].t + 0.002 - t - this.warp), dt * sp * 3.2); else this.warp *= Math.exp(-dt * 13); if (broken || serving) this.warp = 0;
-    const tv = t + this.warp, i = Math.max(serving ? -1 : R.first, L.at(tv));
+    if (open) this.warp = Math.max(cur!.t - t, -this.mode.window * 1.1); else if (this.holdT > 0 && !broken) { this.holdT -= dt; this.warp -= dt * sp * 0.88; } else if (this.early > now && !broken) this.warp += Math.min(Math.max(0, H[this.early].t + 0.002 - t - this.warp), dt * sp * 3.2); else this.warp *= Math.exp(-dt * 13); if (broken || serving) this.warp = 0;
+    let tv = t + this.warp, i = Math.max(serving ? -1 : R.first, L.at(tv)); const q = i >= 0 ? H[i] : null;
+    // the moment of contact: racket, body and ball stand still together for two or three pictures, exactly at the touch; then everything slings out
+    const own = !!q && q.who === 0 && !open && !broken && !serving, touch = own && this.touched !== i; if (touch) { this.touched = i; this.warp = q!.t + 1e-4 - t; tv = t + this.warp; this.holdT = q!.touch ? 0.012 : 0.022 + 0.026 * this.power(i); }
     // ---- players
     if (this.moodT > 0 && (this.moodT -= dt) <= 0) this.mood = R.combo >= 10 ? 'fierce' : 'calm'; const stopT = broken ? Math.min(t, this.breakAt + 0.12) : tv, win = R.state === 'clear' ? smooth((t - L.end) / 0.5) : 0, lose = broken ? smooth((t - this.breakAt) / 0.4) : 0;
     const intro = t < -2.4 * L.spb && R.tries === 1; this.dm.eval(stopT, intro ? _e.set(0.5, 1.45, -1) : this.b, this.X[0], broken ? 1 : 0); this.dop.eval(t, intro ? _e.set(-0.3, 1.45, 1) : this.b, this.X[1], broken ? 1 : 0); if (win > 0) victory(this.X[0], this.dm.blade, L.raw.hands[0], win, this.time); if (lose > 0) slump(this.X[0], lose);
     // ---- ball
     if (serving) this.serve(t); else { let ball = Math.max(0, i), over = false, bt = tv; if (broken && R.breakHit > 0) { ball = R.breakHit - 1; over = true; bt = t; }
       if (open && now > 0) { L.ball(now - 1, cur!.t, false, this.b); this.b.z += 0.05 * Math.min(1, (t - cur!.t) / this.mode.window); } else L.ball(ball, bt, over, this.b); }
-    // the moment of contact: ball and rubber are one thing for a blink, then the ball leaves and catches up with its path
-    const q = i >= 0 ? H[i] : null, own = !!q && q.who === 0 && !open && !broken; if (own && this.touched !== i) { this.touched = i; this.stick.set(q!.p.x, q!.p.y, q!.p.z).sub(this.dm.blade); if (this.stick.length() > 0.09) this.stick.setLength(0.09); const pw = this.power(i), dir = v3(q!.v.x, q!.v.y, q!.v.z); this.stage.hit(_c.set(q!.p.x, q!.p.y, q!.p.z), KEY_COLOR[keyOf(q!, this.mode)], pw, true, dir); this.me.bat.hit(_c, pw); this.stage.setSpin(q!.w); }
-    if (own && !R.L.hits[i].touch) { const since = (tv - q!.t) / sp, D = 0.028 + 0.022 * this.power(i), k = 1 - smooth((since - D) / 0.075); if (k > 0) { _a.copy(this.dm.blade).add(this.stick).sub(_c.set(q!.p.x, q!.p.y, q!.p.z)); if (_a.length() > 0.2) _a.setLength(0.2); this.b.lerp(_c.add(_a), k); if (since < D) this.me.bat.press(0.004 + 0.005 * this.power(i)); } }
+    if (touch) { const pw = this.power(i), dir = v3(q!.v.x, q!.v.y, q!.v.z); this.stage.hit(_c.set(q!.p.x, q!.p.y, q!.p.z), KEY_COLOR[keyOf(q!, this.mode)], pw, true, dir); this.me.bat.hit(_c, pw); this.stage.setSpin(q!.w); }
+    if (own && this.holdT > 0) { const pw = this.power(i); this.me.bat.press(0.004 + 0.005 * pw); this.stage.squeeze(0.55 + 0.45 * pw); }
     if (q && q.bounce && this.bounced < i && !open && tv >= q.t + (q.next - q.t) * q.bounce.u && !broken) { this.bounced = i; this.stage.bounce(q.bounce.x, q.bounce.z, q.who ? this.colorAfter(i) : '#ffffff'); sfx.bounce(6, q.bounce, 0.6); }
     const col = i >= 0 && H[i].who === 1 ? this.colorAfter(i) : '#ffffff'; this.stage.setBall(this.b, col, !(R.state === 'clear' && t > L.end + 0.8), dt);
     this.me.place(this.X[0], this.dm.blade, dt, this.mood, this.b); this.op.place(this.X[1], this.dop.blade, dt, R.state === 'clear' ? 'hurt' : broken ? 'smile' : cur && cur.who === 1 && t - cur.t < 0.25 ? 'shout' : 'fierce', this.b); this.cheer(dt);

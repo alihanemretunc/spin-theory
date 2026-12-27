@@ -1,6 +1,7 @@
 // Rally Beat: choosing a rally, the story, playing, the result, its settings.
 
 import { btn, clear, h, row, screens, segmented, slider, toggle } from '../dom';
+import { app } from '../../app';
 import { sfx } from '../../audio/sfx';
 import { CAST, loadHero } from '../../beat/hero';
 import { Level, LevelInfo, loadIndex, loadLevel } from '../../beat/level';
@@ -49,7 +50,7 @@ function help(back: () => void, go = false) {
   const m = MODES[store.mode], k = (g: string, c: string, t: string, s: string, on = true) => on ? h('div', { class: 'rb-key' }, h('kbd', { style: `--c:${c}` }, g), h('div', null, h('b', null, t), h('span', null, s))) : null;
   page(go ? 'Three things to know' : 'How to play', back, h('p', null, 'A real rally is played again, shot for shot. Your player moves by himself. You hit the ball: press the key of the side it flies to, just when the ring closes on the dot.'),
     k('←', KEY_COLOR.left, 'Ball on your left', 'A or F work too. On a phone: tap the left half.'), k('→', KEY_COLOR.right, 'Ball on your right', 'D or J work too. On a phone: tap the right half.'), k('↓', KEY_COLOR.down, 'Soft touch', `from ${MODES.find(x => x.soft)?.label} on`, !go || m.soft), k('↑', KEY_COLOR.up, 'Power shot', `from ${MODES.find(x => x.power)?.label} on`, !go || m.power), k('Space', KEY_COLOR.hop, 'Split step, as the opponent hits', `from ${MODES.find(x => x.hop)?.label} on`, !go || m.hop),
-    h('p', null, 'The ball wears the colour of the key it needs. Miss it and you lose a heart; the opponent then serves this part of the rally again, after a count of four.'), go ? btn('Got it, serve!', back, { cls: 'primary rb-play' }) : h('p', { class: 'note' }, 'A gamepad works too: cross or buttons for the keys, shoulder buttons for the split step.'));
+    h('p', null, 'The ball wears the colour of the key it needs. Miss it and you lose a heart; the opponent then serves this part of the rally again, after a count of four.'), go ? btn('Got it, serve!', back, { cls: 'primary rb-play' }) : h('p', { class: 'note' }, 'A gamepad works too: direction pad or the four buttons on the right, shoulder buttons for the split step.'));
 }
 function settings(back: () => void, inGame = false) {
   const set = <K extends keyof Store>(k: K) => (v: Store[K]) => { store[k] = v; keep(); };
@@ -79,7 +80,7 @@ async function start(i: number) {
 }
 async function play(i: number) {
   const id = index![i].id, my = ++visit; if (now && stageFor === id) { screens.show(null); now.begin(MODES[store.mode]); return; } // the hall still stands: straight to the next count
-  closePlay(); wait(); await paint(); if (my !== visit) return; closeTheatre(); await loadHero(); if (my !== visit) return; const { app } = await import('../../app');
+  closePlay(); wait(); await paint(); if (my !== visit) return; closeTheatre(); await loadHero(); if (my !== visit) return;
   now = new BeatPlay(app.hudRoot, cache.get(id)!, MODES[store.mode], CAST[chapter(id).foe], { music: store.music, offset: store.offset, lite: store.lite, flashes: store.flashes, rumble: store.rumble, memories: store.memories }, { onEnd: (r, won) => finish(i, r, won), onPause: () => pause(i) }); stageFor = id; screens.show(null);
 }
 function pause(i: number) {

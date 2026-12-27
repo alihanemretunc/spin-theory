@@ -74,6 +74,8 @@ export class Stage {
     if (dir) { this.squash = mine ? 0.55 + 0.45 * power : 0.3; this.squashN.copy(dir).normalize(); if (mine) { this.kick.addScaledVector(this.squashN, 0.035 + 0.075 * power); this.roll += (p.x >= 0 ? -1 : 1) * (0.006 + 0.014 * power); } }
     const c = C(color), n = Math.round((mine ? 8 : 4) + power * 14), P = this.sparks.geometry.getAttribute('position') as THREE.BufferAttribute, K = this.sparks.geometry.getAttribute('color') as THREE.BufferAttribute; for (let i = 0; i < n; i++) { const j = this.spN = (this.spN + 1) % SPARKS, s = this.sp[j], w = i % 2; P.setXYZ(j, p.x, p.y, p.z); K.setXYZ(j, w ? 1 : c.r, w ? 1 : c.g, w ? 1 : c.b); s.v.set(Math.random() - 0.5, Math.random() - 0.35, Math.random() - 0.5).normalize().multiplyScalar(1 + Math.random() * 3 * (0.4 + power)); if (dir) s.v.addScaledVector(this.squashN, 1.6 * power); s.t = 0; } K.needsUpdate = true;
   }
+  /** the ball stays pressed as long as it touches the rubber */
+  squeeze(k: number) { this.squash = Math.max(this.squash, k); }
   /** two pictures in pure ink at the moment of a big hit */
   impact(p: THREE.Vector3) { if (!this.flashes) return; this.impactT = 0.075; _a.copy(p).project(this.camera); this.final.uniforms.uAt.value.set(_a.x * 0.5 + 0.5, _a.y * 0.5 + 0.5); }
   /** everything that appears later is drawn once now, so nothing stutters when it comes */
