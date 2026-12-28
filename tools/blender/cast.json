@@ -1,0 +1,224 @@
+{
+ "aren": {
+  "preset": "MiddleEastern",
+  "mix": 0.75,
+  "m": {
+   "Jaw_Width": -0.35,
+   "Chin_Height": 0.15,
+   "Cheeks_BuccalFat": 0.2,
+   "Nose_Protrusion": 0.05,
+   "Nose_Width": -0.3,
+   "Eyes_Size": 0.35,
+   "Mouth_Lips_Height": 0.1
+  },
+  "hair": [
+   "Combover_zoro_d",
+   0.9
+  ],
+  "brow": "mind_eyebrows_11_Default"
+ },
+ "milo": {
+  "preset": "Hispanic",
+  "mix": 1,
+  "m": {
+   "Fat_Face": 0.55,
+   "Jaw_Width": 0.75,
+   "Eyes_Size": 0.25,
+   "Nose_Width": 0.7,
+   "Chin_Height": -0.3,
+   "Mouth_Lips_Height": 0.5,
+   "Neck_Girth": 0.3
+  },
+  "hair": [
+   "Combover_zoro_d",
+   0.55
+  ],
+  "brow": "mind_eyebrows_14"
+ },
+ "kaan": {
+  "preset": "MiddleEastern",
+  "mix": 0.5,
+  "m": {
+   "Jaw_Width": 1.0,
+   "Chin_Width": 0.9,
+   "Chin_Height": 0.6,
+   "Face_BrowRidge_Droop": 0.7,
+   "Nose_Protrusion": 0.8,
+   "Nose_BridgeProminence": 0.6,
+   "Neck_Girth": 0.6,
+   "Cheeks_BoneDefinition": 0.4,
+   "Eyes_Size": -0.3
+  },
+  "hair": [
+   "Combover_zoro_d",
+   0.36
+  ],
+  "brow": "mind_eyebrows_11_Default"
+ },
+ "teo": {
+  "preset": "White",
+  "mix": 1,
+  "m": {
+   "Jaw_Width": -0.8,
+   "Chin_Height": 0.7,
+   "Nose_Protrusion": 0.7,
+   "Nose_Width": -0.5,
+   "Cheeks_BuccalFat": -0.8,
+   "Eyes_Distance": -0.3,
+   "Neck_Girth": -0.4,
+   "Ears_Protrusion": 0.7
+  },
+  "hair": [
+   "SlickedBack",
+   1
+  ],
+  "brow": "mind_eyebrows_05"
+ },
+ "henrik": {
+  "preset": "White",
+  "mix": 1,
+  "m": {
+   "Age_Old": 0.62,
+   "Jaw_Width": 0.4,
+   "Ears_Lobe": 0.8,
+   "Nose_Protrusion": 0.7,
+   "Nose_Width": 0.5,
+   "Chin_Height": 0.3,
+   "Fat_Face": 0.2
+  },
+  "hair": [
+   "SlickedBack",
+   0.6
+  ],
+  "brow": "mind_eyebrows_02"
+ },
+ "kid": {
+  "preset": "MiddleEastern",
+  "mix": 0.4,
+  "m": {
+   "Age_Baby": 0.18,
+   "Jaw_Width": -0.6,
+   "Nose_Protrusion": -0.6,
+   "Eyes_Size": 0.9,
+   "Chin_Height": -0.6,
+   "Neck_Girth": -0.7,
+   "Nose_Width": -0.4
+  },
+  "hair": [
+   "Combover_zoro_d",
+   0.7
+  ],
+  "brow": "mind_eyebrows_02"
+ },
+ "sol": {
+  "preset": "Hispanic",
+  "mix": 0.6,
+  "m": {
+   "Jaw_Width": 0.55,
+   "Chin_Width": 0.8,
+   "Cheeks_BuccalFat": -0.9,
+   "Nose_Protrusion": 0.4,
+   "Nose_Width": 0.4,
+   "Cheeks_BoneDefinition": 0.8,
+   "Chin_ChinCleft": 0.7,
+   "Mouth_Lips_Height": 0.2
+  },
+  "hair": [
+   "Combover_zoro_d",
+   1
+  ],
+  "brow": "mind_eyebrows_14"
+ },
+ "volt": {
+  "preset": "White",
+  "mix": 0.8,
+  "m": {
+   "Jaw_Width": -0.3,
+   "Eyes_Size": 0.45,
+   "Chin_ChinCleft": 0.4,
+   "Cheeks_UpperCheek_Bone": 0.8,
+   "Nose_Tip_Z": 0.6,
+   "Nose_Width": -0.2,
+   "Mouth_Lips_Height": -0.3,
+   "Chin_Portrusion": 0.4
+  },
+  "hair": [
+   "SlickedBack",
+   0.85
+  ],
+  "brow": "mind_eyebrows_08"
+ },
+ "onyx": {
+  "preset": "EastAsian",
+  "mix": 0.9,
+  "m": {
+   "Jaw_Width": -0.1,
+   "Cheeks_BuccalFat": -0.8,
+   "Face_BrowRidge_Droop": 0.4,
+   "Cheeks_UpperCheek_Bone": 0.9,
+   "Chin_Height": 0.4,
+   "Nose_Width": -0.2,
+   "Eyes_Size": -0.2
+  },
+  "hair": [
+   "SlickedBack",
+   1
+  ],
+  "brow": "mind_eyebrows_11_Default"
+ },
+ "comet": {
+  "preset": "EastAsian",
+  "mix": 0.8,
+  "m": {
+   "Fat_Face": 0.45,
+   "Eyes_Size": 0.6,
+   "Chin_Height": -0.5,
+   "Jaw_Width": 0.2,
+   "Nose_Protrusion": -0.4,
+   "Ears_Protrusion": 0.6
+  },
+  "hair": [
+   "Combover_zoro_d",
+   0.8
+  ],
+  "brow": "mind_eyebrows_08"
+ },
+ "frost": {
+  "preset": "White",
+  "mix": 0.9,
+  "m": {
+   "Jaw_Width": 0.9,
+   "Chin_Height": 0.9,
+   "Chin_Width": 0.5,
+   "Face_BrowRidge_Droop": 0.6,
+   "Nose_Protrusion": 0.2,
+   "Nose_BridgeProminence": -0.4,
+   "Neck_Girth": 0.5,
+   "Mouth_Lips_Height": -0.5
+  },
+  "hair": [
+   "Combover_zoro_d",
+   0.42
+  ],
+  "brow": "mind_eyebrows_02"
+ },
+ "nova": {
+  "preset": "Hispanic",
+  "mix": 0.4,
+  "m": {
+   "Jaw_Width": -0.4,
+   "Cheeks_BoneDefinition": 1.0,
+   "Nose_Protrusion": 1.0,
+   "Nose_BridgeProminence": 0.9,
+   "Nose_Tip_Z": -0.7,
+   "Chin_Portrusion": 0.6,
+   "Chin_Height": 0.2,
+   "Eyes_Distance": 0.2
+  },
+  "hair": [
+   "SlickedBack",
+   1
+  ],
+  "brow": "mind_eyebrows_14"
+ }
+}

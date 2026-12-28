@@ -51,7 +51,7 @@ Press **G** after a point you won to celebrate it (gamepad: Y).
 
 ## What's inside
 
-- **Rally Beat.** Play the greatest real rallies shot for shot: six levels built from real WTT Champions matches (Fan Zhendong – Lin Yun-Ju, Ma Long – Assar, Möregårdh – Falck and more), in painted halls, on a roof and in a car park at dusk. Hit the right key at the right moment and the rally lives. Four difficulty levels, original anime characters moved by measured pro strokes, and a story about four friends, an old hall and the café next door.
+- **Rally Beat.** Play the great rallies shot for shot: 20 levels built from real men's matches (Ma Long – Assar, Jorgić – Boll, Fan Zhendong – Lin Yun-Ju, Dang Qiu – Félix Lebrun and more) in five surreal worlds: a tree in still water, a wheat field under floating millstones, stairs into the clouds, a gate alone in the dunes, a night with a moon you could touch. Each world begins bare and grows while you play, but only for balls met in their own time. Grab too early and it withers a little; miss, and what has grown stays. Realistic players moved by measured pro strokes, four difficulty levels, and an optional sound with hands and wood instead of music.
 - **First-person rallies (prototype, inside Rally Beat).** Real points through a player's eyes.
 - **Career.** Create a player and climb the world ranking across Club, Regional, Contender, Star, Champions and Masters events, up to the World Circuit Finals.
   - Your rival, Kai Varga, plays you with a Thompson-sampling bandit. It keeps Beta posteriors for which placements and serves beat *you*, and it keeps them between matches.
@@ -105,7 +105,9 @@ Rally Beat and the first-person rallies use adapted data from [TT4D](https://nim
 
 ## Picture credits
 
-The Rally Beat characters are built from [MakeHuman](https://github.com/makehumancommunity/makehuman) (body, face shapes) and its hair assets by culturalibre, all Creative Commons 0. The places are repainted panoramas from [Poly Haven](https://polyhaven.com/hdris), Creative Commons 0: School Hall, Wrestling Gym, Squash Court, Comfy Café, Newman Locker Room, Rooftop Night, Yoga Room, Homecoming Center Rooftop. All characters are inventions, not portraits of the real players.
+- People in Rally Beat: [Vitruvian](https://github.com/seenbuklee/CharMorph-Vitruvian) by Sean Buckley, Olaf Delgado-Friedrichs and others (CC0), reshaped into our own characters. Running shoes by punkduck, MakeHuman community (CC BY 4.0), recoloured.
+- Worlds: modelled and rendered for this game in [Blender](https://www.blender.org) with skies, rocks and bark from [Poly Haven](https://polyhaven.com) (CC0).
+- How they are made: [tools/blender](tools/blender/README.md).
 
 ## Sound credits
 

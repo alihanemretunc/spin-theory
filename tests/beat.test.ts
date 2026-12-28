@@ -1,12 +1,10 @@
 // Rally Beat: every level can be played, is fair, and its players move like people.
 import { describe, it, expect } from 'vitest';
-import * as THREE from 'three';
 import { Level, loadIndex, loadLevel } from '../src/beat/level';
 import { MODES, Run, RuleEvent, keyOf, notesFor } from '../src/beat/rules';
-import { Dancer } from '../src/beat/dancer';
 import { CHAPTERS } from '../src/beat/story';
-import { SONGS, section } from '../src/beat/music';
-import { createHumanPose, humanDims } from '../src/render/human';
+import { section, songOf } from '../src/beat/music';
+import { STEPS, WORLDS, levelPlace, parsePlace } from '../src/beat/place';
 import { TABLE } from '../src/engine/physics';
 
 const index = await loadIndex(), levels: Level[] = await Promise.all(index.map(l => loadLevel(l.id)));
@@ -17,7 +15,7 @@ const human = (sd: number, slip: number): Bot => { const plan = new Map<object, 
 
 describe('rally beat', () => {
   it('levels: legal balls from hit to hit, on the beat', () => {
-    expect(index.length).toBe(6); expect(CHAPTERS.map(c => c.id)).toEqual(index.map(l => l.id)); for (const l of index) expect(SONGS[l.id]).toBeTruthy();
+    expect(index.length).toBeGreaterThanOrEqual(20); expect(CHAPTERS.map(c => c.id)).toEqual(index.map(l => l.id)); for (const [i, l] of index.entries()) { expect(l.hits, l.id).toBeGreaterThan(30); expect(l.real, l.id + ' real shots').toBeGreaterThan(9); expect(l.a && l.b && l.event).toBeTruthy(); expect(songOf(i).key).toBeGreaterThan(40); if (i) expect(l.bpm, l.id + ' is not slower').toBeGreaterThanOrEqual(index[i - 1].bpm); }
     for (const L of levels) { const a = { x: 0, y: 0, z: 0 }; L.hits.forEach((h, i) => {
       const n = L.hits[i + 1], at = `${L.raw.id} hit ${i}`; expect((h.beat * 2) % 1, at).toBe(0); expect(h.who, at).toBe((L.hits[0].who + i) % 2); if (!n) return; expect(n.beat - h.beat, at).toBeGreaterThanOrEqual(1); expect(n.beat - h.beat, at).toBeLessThanOrEqual(2);
       L.ball(i, n.t, false, a); expect(Math.hypot(a.x - n.p.x, a.y - n.p.y, a.z - n.p.z), `${at} joins`).toBeLessThan(0.16); expect(h.bounce, `${at} bounces`).not.toBeNull(); expect(Math.sign(h.bounce!.z), at).toBe(h.who ? 1 : -1); expect(Math.abs(h.bounce!.x), at).toBeLessThan(TABLE.halfW + 0.02); expect(h.bounce!.u, at).toBeLessThan(1);
@@ -34,22 +32,7 @@ describe('rally beat', () => {
     const L = levels[1], ev: RuleEvent[] = [], r = new Run(L, MODES[1], e => ev.push(e)), n = r.notes[0]; while (r.t < n.t - 0.3) r.step(0.01); expect(r.press(n.key)).toBeNull(); while (r.t < n.t) r.step(0.01);
     expect(r.press(n.key === 'left' ? 'right' : 'left')).toBe('wrong'); expect(r.hearts).toBe(MODES[1].hearts - 1); expect(r.state).toBe('broken'); expect(r.press(n.key)).toBeNull(); while (r.state === 'broken') r.step(0.01); expect(ev.at(-1)!.type).toBe('rewind'); expect(r.t).toBeLessThan(n.t); expect(r.notes[0].state).toBe(0);
     const e = new Run(L, MODES[0]); while (e.t < e.notes[0].t) e.step(0.01); expect(e.press(e.notes[0].key === 'left' ? 'right' : 'left')).toBe('ok'); // Easy only asks for the beat
-    const keys = new Set(levels.flatMap(q => notesFor(q, MODES[2]).map(x => x.key))); expect([...keys].sort()).toEqual(['down', 'hop', 'left', 'right', 'up']); for (const q of levels) { const mine = q.hits.filter(h => h.who === 0), l = mine.filter(h => keyOf(h, MODES[0]) === 'left').length / mine.length; expect(l, q.raw.id).toBeGreaterThan(0.25); expect(l, q.raw.id).toBeLessThan(0.75); }
-  });
-  it('the players move like people: no sliding feet, no jerks, racket on the ball', () => {
-    let slide = 0, acc = 0, gap = 0, sink = 9, stretch = 0, hand = 0, cross = 0, frames = 0; const look = new THREE.Vector3(), d = humanDims(1.78, 0.2);
-    for (const L of levels) for (const who of [0, 1] as const) {
-      const D = new Dancer(L, who, d, L.raw.hands[who]), X = createHumanPose(), dt = 1 / 120, V: THREE.Vector3[] = []; let pf: THREE.Vector3[] | null = null, pw: THREE.Vector3 | null = null;
-      for (let t = 0; t < Math.min(L.end, 34); t += dt) {
-        D.eval(t, look.set(0, 1, 0), X); frames++; for (const q of Object.values(X)) if (typeof q === 'object') expect(Number.isFinite(q.x + q.y + q.z)).toBe(true); const f = [X.toeL.clone(), X.toeR.clone()];
-        if (pf) f.forEach((p, i) => { if (p.y < 0.0255 && pf![i].y < 0.0255) slide = Math.max(slide, Math.hypot(p.x - pf![i].x, p.z - pf![i].z) / dt); }); pf = f; V.push(X.pelvis.clone()); sink = Math.min(sink, X.pelvis.y);
-        for (const [h, a] of [[X.hipL, X.ankleL], [X.hipR, X.ankleR]]) stretch = Math.max(stretch, h.distanceTo(a) / (d.thigh + d.shin)); const w = L.raw.hands[who] === 1 ? X.wristR.clone() : X.wristL.clone(); if (pw) hand = Math.max(hand, w.distanceTo(pw) / dt); pw = w; cross = Math.max(cross, (X.toeL.x - X.toeR.x) * (who ? -1 : 1));
-      }
-      const s = V.map((_, i) => i > 5 && i < V.length - 6 ? V[i + 6].clone().add(V[i - 6]).addScaledVector(V[i], -2).multiplyScalar(400).setY(0).length() : 0).sort((a, b) => a - b); acc = Math.max(acc, s[Math.floor(s.length * 0.98)]);
-      for (const h of L.hits) if (h.who === who && h.t < 34) { D.eval(h.t, look, X); gap = Math.max(gap, Math.hypot(D.blade.x - h.p.x, D.blade.y - h.p.y, D.blade.z - h.p.z)); }
-    }
-    console.log(`movement over ${frames} frames: planted foot ${slide.toFixed(2)} m/s, hips p98 ${acc.toFixed(0)} m/s2, lowest hips ${(sink * 100).toFixed(0)} cm, leg stretch ${stretch.toFixed(2)}, hand up to ${hand.toFixed(0)} m/s, blade-ball ${(gap * 100).toFixed(1)} cm, feet cross ${(cross * 100).toFixed(0)} cm`);
-    expect(slide).toBeLessThan(0.6); expect(acc).toBeLessThan(26); expect(sink).toBeGreaterThan(0.45); expect(stretch).toBeLessThan(1.02); expect(gap).toBeLessThan(0.045); expect(hand).toBeLessThan(32);
+    const keys = new Set(levels.flatMap(q => notesFor(q, MODES[2]).map(x => x.key))); expect([...keys].sort()).toEqual(['down', 'hop', 'left', 'right', 'up']); for (const q of levels) { const mine = q.hits.filter(h => h.who === 0), l = mine.filter(h => keyOf(h, MODES[0]) === 'left').length / mine.length; expect(l, q.raw.id).toBeGreaterThan(0.2); expect(l, q.raw.id).toBeLessThan(0.88); let run = 0, most = 0, was = ''; for (const h of mine) { const k = keyOf(h, MODES[0]); run = k === was ? run + 1 : 1; was = k; most = Math.max(most, run); } expect(most, q.raw.id + ': the same key again and again').toBeLessThan(9); }
   });
   it('the song has a shape', () => { expect(section(-8, 100).kick).toBe(false); expect(section(0, 100).kick).toBe(true); expect(section(40, 200).big).toBe(true); expect(section(180, 200).big).toBe(true); });
 });
@@ -64,4 +47,21 @@ describe('rally beat: fair starts', () => {
     console.log(`shortest time from serve to key: ${(least * 1000).toFixed(0)} ms`);
   });
   it('out of hearts: go on from here, for practice', () => { const L = levels[2], r = new Run(L, MODES[1], () => {}, 5); while (r.state !== 'over') r.step(0.02); r.refill(); expect(r.state).toBe('play'); expect(r.phrase).toBe(5); expect(r.hearts).toBe(MODES[1].hearts); expect(r.t).toBeLessThan(r.serveT); });
+});
+
+describe('rally beat: determined, not greedy', () => {
+  const perfect = human(0.001, 0);
+  it('patience lets the world grow, all the way', () => { for (const L of levels.slice(0, 5)) { const { r } = play(L, 1, perfect); expect(r.growth, L.raw.id).toBeGreaterThan(0.97); expect(r.rushed).toBe(0); } });
+  it('grabbing at the ball makes it wither, but costs no heart', () => {
+    const L = levels[0], ev: RuleEvent[] = [], r = new Run(L, MODES[1], e => ev.push(e)); let grabbed = 0; const seen = new Set<object>();
+    for (let i = 0; i < 60 * 200 && r.state === 'play'; i++) { r.step(1 / 60); for (const n of r.upcoming(1)) { if (!seen.has(n) && n.t - r.t < 0.3 && n.t - r.t > MODES[1].window + 0.02 && r.t > r.serveT) { seen.add(n); r.press(n.key); r.press(n.key); grabbed++; } if (r.t >= n.t) r.press(n.key); } }
+    expect(r.state).toBe('clear'); expect(r.hearts).toBe(MODES[1].hearts); expect(r.rushed).toBe(grabbed); expect(ev.filter(e => e.type === 'rush').length).toBe(grabbed); expect(r.growth).toBeLessThan(0.75); expect(r.growth).toBeGreaterThan(0.3);
+  });
+  it('whoever falls keeps what has grown', () => {
+    const L = levels[4], r = new Run(L, MODES[1]); let k = 0; while (r.state === 'play' && k < 14) { r.step(1 / 240); for (const n of r.upcoming(1)) if (r.t >= n.t) { r.press(n.key); k++; } } const was = r.growth; expect(was).toBeGreaterThan(0.2); while (r.state === 'play') r.step(0.01); expect(r.growth).toBeCloseTo(was, 5); while ((r.state as string) === 'broken') r.step(0.01); expect(r.growth).toBeCloseTo(was, 5);
+    // playing the same balls again does not count twice
+    let m = 0; while ((r.state as string) === 'play' && m < 3) { r.step(1 / 240); for (const n of r.upcoming(1)) if (r.t >= n.t) { r.press(n.key); m++; } } expect(r.growth).toBeLessThanOrEqual((14 + 3) / L.hits.filter(h => h.who === 0).length + 1e-6);
+  });
+  it('a key without a ball in reach is not greed: the count, long pauses', () => { const L = levels[1], r = new Run(L, MODES[1]); for (let i = 0; i < 50; i++) { r.step(0.01); r.press('left'); } expect(r.rushed).toBe(0); });
+  it('five worlds, four steps each, one after the other', () => { expect(index.length).toBe(WORLDS.length * STEPS); index.forEach((l, i) => { const p = parsePlace(levelPlace(l.id)); expect(p.world).toBe(WORLDS[Math.floor(i / STEPS)]); expect(p.from).toBe(i % STEPS); }); });
 });

@@ -26,9 +26,11 @@ def smooth(a, sigma):                                               # along time
     return np.stack([np.convolve(p[:, i], k, 'valid') for i in range(p.shape[1])], 1)
 
 # playing hands that are known (WTT Champions, men): video id -> 'RR' both right-handed, 'LR' one left-hander
-KNOWN = {'53HEdbN2GuE': 'LR', 'KPZErIKDnpI': 'RR', 'Y6bB30mPxY8': 'RR', 'beBMdnI7398': 'LR', 'RIn4i4S8awU': 'LR', 'onQdUOYsAvk': 'RR', 'SocQiMtlvbk': 'RR', 'un2RCvjQbbA': 'LR', 'XIx355L80Dg': 'LR', 'wLqZ4xf6bAw': 'RR'}
+KNOWN = {'53HEdbN2GuE': 'LR', 'KPZErIKDnpI': 'RR', 'Y6bB30mPxY8': 'RR', 'beBMdnI7398': 'LR', 'RIn4i4S8awU': 'LR', 'onQdUOYsAvk': 'RR', 'SocQiMtlvbk': 'RR', 'un2RCvjQbbA': 'LR', 'XIx355L80Dg': 'LR', 'wLqZ4xf6bAw': 'RR', 'c8ZZ2i2_xmo': 'LR',
+         # WTT Contender and Star Contender, men (names read from the scoreboard of each video)
+         'rB-dZZr6vBI': 'RR', 'TU7rYY_94VE': 'RR', 'RAwEr9ezmsM': 'RR', 'RVBAHTfVAEs': 'RR', '8bWwHhGsjBA': 'LR', 'kKndHTCjzIQ': 'LR', 'DAO1uoiHxts': 'RR', 'tx10u2xANfE': 'LR', '4ipLhYHzE6Y': 'LR', '-HiS8djHPsE': 'LR', '8YxUET8qQ0o': 'LR'}
 def fix_hands(clip, hand, right):
-    k = KNOWN.get(clip[:11]) if clip[:11] != 'c8ZZ2i2_xmo' else ('LR' if int(clip[12:].split('_')[0]) < 60000 else 'RR')
+    k = KNOWN.get(clip[:11])
     if k == 'RR': return [1, 1]
     if k == 'LR': return [1, -1] if right[0] >= right[1] else [-1, 1]
     return hand

@@ -14,17 +14,17 @@ export const MODES: Mode[] = [
 export const INTRO = 8, COUNT = 4;
 export const POWER_SPEED = 14.2;
 
-export interface Note { t: number; key: Key; hit: number; state: 0 | 1 | 2; /** what the player did */ err: number }
+export interface Note { t: number; key: Key; hit: number; state: 0 | 1 | 2; /** what the player did */ err: number; /** how far this ball let the world grow, 0..1; stays when the rally is played again */ grew: number }
 export type Grade = 'perfect' | 'great' | 'ok' | 'miss' | 'wrong';
-export type RuleEvent = { type: 'note'; note: Note; grade: Grade; combo: number } | { type: 'break'; hit: number; hearts: number } | { type: 'rewind'; to: number } | { type: 'over' } | { type: 'clear' } | { type: 'phrase'; n: number };
+export type RuleEvent = { type: 'note'; note: Note; grade: Grade; combo: number } | { type: 'break'; hit: number; hearts: number } | { type: 'rewind'; to: number } | { type: 'over' } | { type: 'clear' } | { type: 'phrase'; n: number } | { type: 'rush' };
 
 /** which side: where you meet the ball */
 export function keyOf(h: Hit, m: Mode): Key { if (m.soft && h.touch) return 'down'; if (m.power && h.speed > POWER_SPEED) return 'up'; return h.p.x < 0 ? 'left' : 'right'; }
 export function notesFor(L: Level, m: Mode): Note[] {
   const out: Note[] = [], H = L.hits;
   for (const h of H) {
-    if (h.who === 0) out.push({ t: h.t, key: keyOf(h, m), hit: h.i, state: 0, err: 0 });
-    else if (m.hop && h.i > 0 && H[h.i + 1] && h.beat % 1 === 0) out.push({ t: h.t, key: 'hop', hit: h.i, state: 0, err: 0 });
+    if (h.who === 0) out.push({ t: h.t, key: keyOf(h, m), hit: h.i, state: 0, err: 0, grew: 0 });
+    else if (m.hop && h.i > 0 && H[h.i + 1] && h.beat % 1 === 0) out.push({ t: h.t, key: 'hop', hit: h.i, state: 0, err: 0, grew: 0 });
   }
   return out;
 }
@@ -35,6 +35,11 @@ export class Run {
   /** song time; before 0 = count-in */
   t: number; /** until then the opponent holds the ball: the count before every start */ serveT = 0; /** hit that opens the rally (always the opponent's) */ first = 0;
   state: 'play' | 'broken' | 'over' | 'clear' = 'play'; phrase = 0; breakHit = -1; private breakT = 0; private next = 0;
+  // ---- patience: the world grows with every ball that is met in its time. Grabbing at it too early makes it wither a
+  // little; a miss takes nothing away - you fall, you get up, what has grown stays.
+  rushed = 0; private wilt = 0; private lastRush: Note | null = null;
+  get growth(): number { let g = 0, n = 0; for (const q of this.notes) if (q.key !== 'hop') { n++; g += q.grew; } return n ? Math.max(0, Math.min(1, g / n - this.wilt)) : 0; }
+  private rush(n: Note) { if (this.lastRush === n) return; this.lastRush = n; this.rushed++; this.wilt = Math.min(0.3, this.wilt + 0.035); this.emit({ type: 'rush' }); }
   constructor(public L: Level, public mode: Mode, private emit: (e: RuleEvent) => void = () => {}, start = 0) {
     this.notes = notesFor(L, mode); this.hearts = mode.hearts; this.t = -INTRO * L.spb; if (start) this.jump(start);
   }
@@ -73,9 +78,10 @@ export class Run {
   press(key: Key, any = false, late = 0): Grade | null {
     if (this.state !== 'play' || this.t < this.serveT) return null; const t = this.t - late, m = this.mode; let best: Note | null = null, d = 1e9;
     for (let i = this.next; i < this.notes.length; i++) { const n = this.notes[i]; if (n.t > t + m.window) break; if (n.state !== 0 || (n.key === 'hop') !== (key === 'hop')) continue; const e = Math.abs(n.t - t); if (e <= m.window && e < d) { d = e; best = n; } }
-    if (!best) return null; const h = this.L.hits[best.hit], side = h.p.x < 0 ? 'left' : 'right', right = key === best.key || (any && key === side);
+    if (!best) { const n = this.upcoming(1).next().value as Note | undefined; if (n && key !== 'hop' && n.key !== 'hop' && n.t - t < 1.6 * this.L.spb && n.t > this.serveT) this.rush(n); return null; } const h = this.L.hits[best.hit], side = h.p.x < 0 ? 'left' : 'right', right = key === best.key || (any && key === side);
     if (!right && m.strict) { this.fail(best, 'wrong'); return 'wrong'; }
     best.state = 1; best.err = t - best.t; const g: Grade = !right ? 'ok' : d <= m.perfect ? 'perfect' : d <= m.great ? 'great' : 'ok'; this.count[g]++; this.combo++; this.best = Math.max(this.best, this.combo);
+    if (best.key !== 'hop') { const early = best.err < -m.great; if (early) this.rush(best); best.grew = Math.max(best.grew, early ? 0.3 : g === 'perfect' ? 1 : g === 'great' ? 0.95 : 0.7); if (!early) this.wilt = Math.max(0, this.wilt - 0.012); }
     this.score += Math.round(PER_NOTE[g] * (1 + Math.min(this.combo, 50) / 50) * (0.6 + 0.4 * m.speed)); this.emit({ type: 'note', note: best, grade: g, combo: this.combo }); return g;
   }
 }
