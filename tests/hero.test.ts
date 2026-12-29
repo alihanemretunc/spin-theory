@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CAST } from '../src/beat/cast';
 import { CHAPTERS, HASTE, SHORT } from '../src/beat/story';
 import { STEPS, WORLDS } from '../src/beat/place';
-import { whole } from '../src/beat/hero';
+import { coarser, whole } from '../src/beat/hero';
 import index from '../src/beat/data/index.json';
 import meta from '../src/beat/data/people.json';
 
@@ -27,6 +27,7 @@ describe('the people', () => {
     for (const k of PARTS) { const p = M[k]; expect(Math.max(...u16(p.index).slice(0, 60000)), k).toBeLessThan(p.n); expect(u16(p.index).length % 3).toBe(0); let bone = 0; for (const b of u8(p.bone)) bone = Math.max(bone, b); expect(bone, k).toBeLessThan(38); const w = whole(u8(p.weight)); for (let i = 0; i < w.length; i += 4) if (w[i] + w[i + 1] + w[i + 2] + w[i + 3] !== 255) throw new Error(`${k} ${i}`); }
     expect([...whole(new Uint8Array([200, 30, 20, 3, 0, 255, 0, 0]))]).toEqual([202, 30, 20, 3, 0, 255, 0, 0]);
   });
+  it('people further away use a coarser net of the same shape', () => { const ix = u16(M.head.index), p = vec(M.cast.aren.pos), c = coarser(ix, p, 0.006); expect(c.length).toBeLessThan(ix.length / 3); expect(c.length % 3).toBe(0); const h = (q: Uint16Array) => { let a = 9, b = 0; for (const i of q) { a = Math.min(a, p[i * 3 + 1]); b = Math.max(b, p[i * 3 + 1]); } return b - a; }; expect(h(c)).toBeCloseTo(h(ix), 1); });
   it('dressed as agreed: shorts end below the knee, the shirt covers the waist and reaches the elbow, no torso is shipped', () => {
     const knee = 0.9434 - 0.4361, sh = box(vec(M.shorts.pos)), st = box(vec(M.shirt.pos)); expect(sh.a[1]).toBeLessThan(knee - 0.08); expect(st.a[1]).toBeLessThan(sh.b[1] - 0.05); expect(st.b[0]).toBeGreaterThan(0.36);
     const leg = box(vec(M.leg0.pos)); expect(leg.b[1], 'skin of the leg begins under the hem').toBeLessThan(knee + 0.09); expect(sh.a[1]).toBeLessThan(leg.b[1]); expect(Object.keys(M).some(k => /torso|chest|body/.test(k))).toBe(false); expect(box(vec(M.cast.aren.pos)).a[1], 'the neck ends inside the collar').toBeGreaterThan(1.38);

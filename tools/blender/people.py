@@ -44,7 +44,7 @@ for n,ratio in (('shirt',.70),('shorts',.42)):
     for _ in range(14): a_=np.zeros_like(ww); np.add.at(a_,E_[:,0],ww[E_[:,1]]); np.add.at(a_,E_[:,1],ww[E_[:,0]]); ww=.4*ww+.6*a_/deg
     w=ww[key]
     if n=='shirt':                                                     # the collar goes with the neck
-        f=(Wp.sm(1.450,1.505,v[:,1])*(1-Wp.sm(.075,.115,np.abs(v[:,0])))*.72)[:,None]; w=w*(1-f); w[:,4:5]+=f
+        f=(Wp.sm(1.425,1.520,v[:,1])*(1-Wp.sm(.050,.170,np.hypot(v[:,0],v[:,2]*.8)))*.80)[:,None]; w=w*(1-f); w[:,4:5]+=f
     if n=='shorts':      # loose legs swing with the thigh; the hem goes half with the knee
         for si in (0,1):
             sg=1-2*si; b=(26,31)[si]; hm=np.array([sg*Wp.D['hip'],Wp.D['pelvisY'],0]); t=Wp.D['pelvisY']-v[:,1]; k=(v[:,0]*sg>0)&(t>.10); tr=Wp.track(t,[[.10,b],[.20,b+1],[Wp.D['th']-.10,b+1],[Wp.D['th']+.08,b+2]],38); f=Wp.sm(.06,.17,t)[:,None]*k[:,None]; w=w*(1-f)+tr*f

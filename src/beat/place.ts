@@ -13,13 +13,14 @@ export interface World {
   id: string; name: string; /** where growth starts, radians: right, up */ focus: [number, number]; /** how much the ground mirrors */ mirror: number; water: boolean;
   /** light of the barren and of the full world */ sun: [number, number, number]; light: [string, string]; power: [number, number]; sky: [string, string]; ground: [string, string]; amb: [number, number]; env: [number, number];
   shadow: number; a: string; b: string; drift: Drift; table: string;
+  /** the thing that grows, in each state: right, up (radians) and its size, so that it can swell from one picture to the next */ body?: [number, number, number][];
 }
 export const WORLDS: World[] = [
-  { id: 'tree', name: 'The Tree', focus: [-0.10, 0.12], mirror: 0.8, water: true, sun: [3.4, 2.6, -2.6], light: ['#dfe4f2', '#ffc78e'], power: [1.82, 4.06], sky: ['#8f94a8', '#cbaaa4'], ground: ['#5a534d', '#3c4a52'], amb: [1.93, 1.84], env: [0.78, 1.03], shadow: 0.34, a: '#e8b65a', b: '#7fb7a0', drift: 'leaf', table: '#16323c' },
+  { id: 'tree', name: 'The Tree', focus: [-0.10, 0.12], mirror: 0.8, water: true, sun: [3.4, 2.6, -2.6], light: ['#dfe4f2', '#ffc78e'], power: [1.82, 4.06], sky: ['#8f94a8', '#cbaaa4'], ground: ['#5a534d', '#3c4a52'], amb: [1.93, 1.84], env: [0.78, 1.03], shadow: 0.34, a: '#e8b65a', b: '#7fb7a0', drift: 'leaf', table: '#16323c', body: [8, 16, 27, 38, 46].map(H => [-Math.atan(11 / (58 + 1.15 * H)), 0, H / (58 + 1.15 * H)]) },
   { id: 'bread', name: 'The Bread', focus: [0.22, 0.02], mirror: 0, water: false, sun: [-3.2, 2.4, -2.8], light: ['#dfe6f5', '#ffb469'], power: [1.82, 4.39], sky: ['#9aa2b5', '#d9a98c'], ground: ['#4b3b2f', '#6a4526'], amb: [1.93, 1.74], env: [0.78, 0.95], shadow: 0.5, a: '#f0a93c', b: '#d9693a', drift: 'chaff', table: '#23303f' },
   { id: 'stairs', name: 'The Stairs', focus: [-0.55, -0.05], mirror: 0.12, water: false, sun: [2.6, 3.6, 2.2], light: ['#c9d8f5', '#ffd9ae'], power: [2.03, 3.74], sky: ['#8ea3c4', '#d8c3bf'], ground: ['#3d4654', '#6e675f'], amb: [1.93, 1.94], env: [0.78, 1.03], shadow: 0.42, a: '#7fc3e8', b: '#f2c79a', drift: 'stone', table: '#1c2b44' },
   { id: 'door', name: 'The Door', focus: [-0.05, 0.06], mirror: 0, water: false, sun: [1.2, 3.0, -3.2], light: ['#b9c6ee', '#ffb884'], power: [1.82, 3.74], sky: ['#76809f', '#d59f88'], ground: ['#5b4334', '#8a5433'], amb: [1.93, 1.84], env: [0.86, 0.95], shadow: 0.42, a: '#ffb45e', b: '#c9774a', drift: 'dust', table: '#2a2440' },
-  { id: 'night', name: 'The Night', focus: [-0.12, 0.10], mirror: 0.35, water: false, sun: [-1.6, 3.4, -3.4], light: ['#93a5d6', '#c9dbff'], power: [1.82, 3.58], sky: ['#47536f', '#5f7dbb'], ground: ['#20252f', '#2b3650'], amb: [2.20, 2.23], env: [0.86, 1.29], shadow: 0.4, a: '#ffd9a0', b: '#8fb6ff', drift: 'light', table: '#141c33' },
+  { id: 'night', name: 'The Night', focus: [-0.12, 0.10], mirror: 0.35, water: false, sun: [-1.6, 3.4, -3.4], light: ['#93a5d6', '#c9dbff'], power: [2.27, 3.94], sky: ['#47536f', '#5f7dbb'], ground: ['#20252f', '#2b3650'], amb: [3.30, 2.56], env: [0.86, 1.29], shadow: 0.4, a: '#ffd9a0', b: '#8fb6ff', drift: 'light', table: '#141c33', body: [0, 0.25, 0.5, 0.75, 1].map(u => { const r = 9 + 15 * u, x = -30 + 16 * u, z = 6 + (r * 0.86 - 6) * u, d = Math.hypot(x, 128); return [Math.atan(x / 128), Math.atan((z - 1.7) / d), r / d]; }) },
 ];
 export const STEPS = 4;
 const ORDER = (order as { id: string }[]).map(l => l.id);
@@ -38,16 +39,17 @@ export const preload = (p: string) => { const { world, from } = parsePlace(p); f
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = (s: string) => new THREE.Color(s);
 const NOISE = `float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); } float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`;
-const EYE = 1.7, FAR = 95;
+/** height the panoramas were rendered from, and the radius they are shown at: small enough that posts and gates stay upright when the camera moves */
+const EYE = 1.7, FAR = 34;
 
 export class Place {
   readonly group = new THREE.Group(); readonly key = new THREE.DirectionalLight('#ffffff', 1); readonly fill = new THREE.HemisphereLight('#ffffff', '#444444', 1); private trash: { dispose(): void }[] = []; readonly dome: THREE.ShaderMaterial; readonly world: World; readonly from: number; private mirror: Reflector | null = null; private mirrorU: Record<string, THREE.IUniform> | null = null; private shadowM: THREE.ShadowMaterial;
   /** 0 = as it was, 1 = all that can grow here has grown */ growth = 0; envMap: THREE.Texture | null = null; private pmrem: THREE.WebGLRenderTarget | null = null; private restTex: THREE.Texture | null = null; ready: Promise<void>;
   constructor(id: string, shadow = true, court = true, mirror = true, /** false = only light and table */ sky = true) {
     const { world: w, from } = parsePlace(id), keep = <T extends { dispose(): void }>(o: T) => { this.trash.push(o); return o; }; this.world = w; this.from = from;
-    this.dome = keep(new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { f0: { value: null }, f1: { value: null }, r0: { value: null }, r1: { value: null }, uOn: { value: 0 }, uG: { value: 0 }, uFocus: { value: v3(Math.sin(w.focus[0]) * Math.cos(w.focus[1]), Math.sin(w.focus[1]), -Math.cos(w.focus[0]) * Math.cos(w.focus[1])) }, uC: { value: v3(0, EYE, 0) }, uT: { value: 0 }, uE: { value: 0 }, uPulse: { value: 0 }, uHit: { value: new THREE.Vector4(0, 0, 9, 0) }, uW: { value: new THREE.Vector4(0, 0, 9, 0) }, uW2: { value: new THREE.Vector4(0, 0, 9, 0) }, uA: { value: C(w.a) }, uWater: { value: w.water ? 1 : w.id === 'night' || w.id === 'stairs' ? 0.35 : 0 }, tMem: { value: null }, uMem: { value: 0 }, uMemAt: { value: w.focus[0] > 0 ? -0.48 : 0.50 }, uRush: { value: 0 } },
+    this.dome = keep(new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { f0: { value: null }, f1: { value: null }, r0: { value: null }, r1: { value: null }, uOn: { value: 0 }, uG: { value: 0 }, uFocus: { value: v3(Math.sin(w.focus[0]) * Math.cos(w.focus[1]), Math.sin(w.focus[1]), -Math.cos(w.focus[0]) * Math.cos(w.focus[1])) }, uC: { value: v3(0, EYE, 0) }, uT: { value: 0 }, uE: { value: 0 }, uPulse: { value: 0 }, uHit: { value: new THREE.Vector4(0, 0, 9, 0) }, uW: { value: new THREE.Vector4(0, 0, 9, 0) }, uW2: { value: new THREE.Vector4(0, 0, 9, 0) }, uA: { value: C(w.a) }, uWater: { value: w.water ? 1 : w.id === 'night' || w.id === 'stairs' ? 0.35 : 0 }, tMem: { value: null }, uMem: { value: 0 }, uMemAt: { value: w.focus[0] > 0 ? -0.48 : 0.50 }, uRush: { value: 0 }, uFA: { value: v3(...(w.body?.[from] ?? [0, 0, 0])) }, uFB: { value: v3(...(w.body?.[Math.min(STEPS, from + 1)] ?? [0, 0, 0])) } },
       vertexShader: 'varying vec3 w; void main(){ vec4 q = modelMatrix*vec4(position,1.); w = q.xyz; gl_Position = projectionMatrix*viewMatrix*q; }',
-      fragmentShader: `uniform sampler2D f0,f1,r0,r1,tMem; uniform float uMemAt,uOn,uG,uT,uE,uPulse,uWater,uMem,uRush; uniform vec3 uC,uA,uFocus; uniform vec4 uHit,uW,uW2; varying vec3 w; ${NOISE}
+      fragmentShader: `uniform sampler2D f0,f1,r0,r1,tMem; uniform float uMemAt,uOn,uG,uT,uE,uPulse,uWater,uMem,uRush; uniform vec3 uC,uA,uFocus,uFA,uFB; uniform vec4 uHit,uW,uW2; varying vec3 w; ${NOISE}
         vec3 look(sampler2D F, sampler2D R, float az, float el){ vec2 uv = vec2((az+1.08210)/2.16421, (el+.69813)/1.36136); vec2 e = min(uv,1.-uv); float k = smoothstep(0.,.03,min(e.x,e.y)); vec3 c = textureLod(R, vec2(az/6.28318+.5, el/3.14159+.5), 0.).rgb; if(k>0.) c = mix(c, textureLod(F, uv, 0.).rgb, k); return c; }
         vec2 ring(vec2 p, vec4 W, float v, float s, float d){ vec2 q = p-W.xy; float r = length(q)+1e-4, a = exp(-pow((r-W.z*v)*s,2.))*exp(-W.z*d)*W.w; return q/r*a; }
         void main(){ vec3 d = normalize(w-uC); float az = atan(d.x,-d.z), el = asin(clamp(d.y,-1.,1.)); vec2 g = vec2(az,el); float glint = 0.;
@@ -56,16 +58,18 @@ export class Place {
           // on the ground it is a real ring around the feet
           if(d.y<0.){ vec2 a = ring(w.xz,uW,4.6,2.1,1.6), b = ring(w.xz,uW2,4.6,2.1,1.6); vec2 k = a+b; float near = smoothstep(26.,2.,length(w.xz)); g += vec2(k.x,k.y)*.030*near*mix(.35,1.,uWater);
             if(uWater>.5){ float dd = 1./(1.+length(w.xz)*.12); vec2 wv = vec2(n2(w.xz*1.4+uT*.5)-.5, n2(w.zx*1.1-uT*.42)-.5); g += wv*.016*dd; } glint = dot(k,normalize(vec2(.4,-1.)))*near*uWater; }
-          vec3 A = look(f0,r0,g.x,g.y), c = A;
-          if(uG>.001){ float dist = acos(clamp(dot(d,uFocus),-1.,1.))/3.14159, n = n2(vec2(az*2.2+sin(el*3.),el*5.))*.6+n2(vec2(az*7.,el*13.))*.4; float k = smoothstep(0.,.42, uG*1.62-dist*.75-n*.34); vec3 B = look(f1,r1,g.x,g.y); c = mix(A,B,k); c += (c*.55+.015)*uA*k*(1.-k)*4.*smoothstep(1.,.8,uG); }
-          c *= 1.+uE*.07; c += uA*max(0.,glint)*.35; float L = dot(c,vec3(.3,.59,.11)); c = mix(c, mix(vec3(L),c,.35)*.80, uRush);
+          // the tree, the moon: both pictures are stretched to the size between them, so they grow instead of fading
+          vec2 ga = g, gb = g; if(uFA.z>0.){ float sg = g.y<0. ? -1. : 1., t = smoothstep(0.,1.,uG), S = mix(uFA.z,uFB.z,t); vec2 fa = vec2(uFA.x,uFA.y*sg), fb = vec2(uFB.x,uFB.y*sg), fi = mix(fa,fb,t), o = g-fi; float w2 = exp(-dot(o,o)/(2.*pow(S*1.9,2.))); ga = mix(g, fa+o*uFA.z/S, w2); gb = mix(g, fb+o*uFB.z/S, w2); }
+          vec3 A = look(f0,r0,ga.x,ga.y), c = A;
+          if(uG>.001){ float dist = acos(clamp(dot(d,uFocus),-1.,1.))/3.14159, n = n2(vec2(az*2.2+sin(el*3.),el*5.))*.6+n2(vec2(az*7.,el*13.))*.4; float k = smoothstep(0.,.42, uG*1.62-dist*.75-n*.34); vec3 B = look(f1,r1,gb.x,gb.y); c = mix(A,B,k); c += c*.30*uA*k*(1.-k)*4.*smoothstep(1.,.8,uG); }
+          c *= 1.+uE*.07; c += uA*max(0.,glint)*.35; float L = dot(c,vec3(.3,.59,.11)); c *= 1.-.13*smoothstep(.78,1.,L); c = mix(c, mix(vec3(L),c,.35)*.80, uRush);
           // what he remembers stands in the sky like a mirage
           if(uMem>.001){ vec2 m = vec2((az-uMemAt)/.98+.5, (d.y-.015)/.40); vec2 e = min(m,1.-m); float edge = min(e.x*1.2,e.y*1.1), br = n2(vec2(m.x*4.+uT*.05,m.y*9.))*.6+n2(m*13.)*.4, k = smoothstep(.02,.34,edge-br*.12)*uMem; if(k>0.){ vec4 mt = texture2D(tMem,clamp(m+vec2(n2(vec2(m.y*9.,uT*.6))-.5,0.)*.006,0.,1.)); vec3 mm = mt.rgb/max(mt.a,.001); float ml = dot(mm,vec3(.3,.59,.11)); mm = mix(vec3(ml),mm,.45)*mix(vec3(1.),uA*1.3,.35)+.04; c = mix(c, c*.35+mm, mt.a*k*.80); } }
           gl_FragColor = vec4(c*uOn,1.);
           #include <colorspace_fragment>
         }` }));
-    // a dome whose lower half lies on the ground up to 10 m, then rises gently: near ground is ground, far posts stay upright
-    const g = keep(new THREE.SphereGeometry(1, 128, 160)), p = g.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z); let t = FAR; if (y < 0) { const D = EYE * r / Math.max(1e-4, -y), d = D < 10 ? D : 10 + (FAR - 10) * (1 - Math.exp(-(D - 10) / 300)); t = r > 1e-3 ? Math.min(FAR, d / r) : EYE / -y; } p.setXYZ(i, x * t, Math.max(-0.02, EYE + y * t), z * t); }
+    // a dome whose lower half lies on the ground up to 10 m, then rises into the wall of the dome
+    const g = keep(new THREE.SphereGeometry(1, 128, 160)), p = g.getAttribute('position') as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z); let t = FAR; if (y < 0) { const D = EYE * r / Math.max(1e-4, -y), d = D < 10 ? D : 10 + (D - 10) / (1 + (D - 10) / (FAR - 10)); t = r > 1e-3 ? Math.min(FAR, d / r) : EYE / -y; } p.setXYZ(i, x * t, Math.max(-0.02, EYE + y * t), z * t); }
     const dome = new THREE.Mesh(g, this.dome); dome.frustumCulled = false; dome.renderOrder = -10; dome.name = 'dome'; dome.visible = sky; this.group.add(dome); const U = this.dome.uniforms, to = Math.min(STEPS, from + 1);
     this.ready = !sky ? Promise.resolve() : Promise.all([load(w.id, from, 'f'), load(w.id, to, 'f'), load(w.id, from, 'r'), load(w.id, to, 'r')]).then(([a, b, c, d]) => { U.f0.value = a; U.f1.value = b; U.r0.value = c; U.r1.value = d; U.uOn.value = 1; this.restTex = d; }, () => { U.uOn.value = 0; });
     // ---- light
