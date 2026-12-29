@@ -2,7 +2,7 @@
 //   set({ mode: 1 }); reload the page;  const Q = await import('/tests/browser/beatplay.js'); await Q.go({ level: 0 }); Q.to(8)
 const W = ms => new Promise(r => setTimeout(r, ms)), B = t => [...document.querySelectorAll('#ui button')].filter(b => b.textContent.trim().startsWith(t));
 export let S = null; let fake = 0;
-export const set = (o = {}) => localStorage.setItem('spin-theory-beat', JSON.stringify({ mode: 1, best: {}, seen2: { help: true }, music: 0.55, offset: 0, story: false, lite: false, flashes: true, rumble: true, memories: true, at: 0, ...o }));
+export const set = (o = {}) => localStorage.setItem('spin-theory-beat', JSON.stringify({ mode: 1, best3: {}, seen3: { help: true }, music: 0.55, offset: 0, story: false, lite: false, flashes: true, rumble: true, memories: true, at: 0, ...o }));
 export async function until(f, ms = 25000) { const t = performance.now(); while (performance.now() - t < ms) { const x = f(); if (x) return x; await W(120); } return null; }
 export async function menu() { window.__errs ??= (addEventListener('error', e => window.__errs.push(e.message)), addEventListener('unhandledrejection', e => window.__errs.push(String(e.reason))), []); document.querySelector('.title-screen')?.click(); await W(300); if (B('Rally Beat').length) B('Rally Beat')[0].click(); return !!(await until(() => document.querySelector('.rb-play'))); }
 export async function go({ level = 0 } = {}) {
